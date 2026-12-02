@@ -16,10 +16,14 @@ The viewer's "Key marks" option shows each arrangement. Print `../test-fits/15-k
 one, two and three notches (tight, as modelled, loose). Push each onto a switch and say which one holds firmly without forcing; the keycaps use
 the two-notch size.
 
-The post under each cap is 7.5 mm across from the cap's roof down, and narrows through a cone to 5.5 mm for its last 3.2 mm, the part that goes
-into the switch's housing when the key is pressed. It was 5.5 mm all the way, which left 0.5 mm of wall round the socket, and two posts broke
-going onto their switches. The socket is unchanged, so the stem-fit test still applies. Three or more walls and a slightly hotter nozzle make
-the post stronger still, since it prints standing up and its layers are what a sideways push tries to part.
+The post under each cap is round and 7.5 mm across where it leaves the cap's roof. Its end, the last 5 mm, is a block 6.6 x 5.3 mm, no bigger
+than the top of the switch's slider, so it follows the slider down into the housing when the key is pressed. The slot for the stem's
+front-to-back arm runs right through the block and is open at both ends, which leaves two solid jaws; the stem's other arm sits in a closed
+slot, one end in each jaw. No wall in the post is thinner than 1.2 mm, so every one slices as at least two lines with a 0.4 mm nozzle.
+
+The post was first a 5.5 mm round tube with a closed cross socket. That left 0.5 mm of wall at the ends of the cross, a single line when
+sliced, and two posts broke going onto their switches. The slots are the widths the stem-fit test settled on; the test piece itself still has
+round posts, so it shows the grip of the closed slot only.
 
 ### All of them on one plate
 
