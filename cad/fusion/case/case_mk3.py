@@ -125,8 +125,11 @@ def keycap_flat_plain(arm=None):
 # 32 mm is as big as it goes without standing proud of the back of the case: its axis is 16.8 mm in from the back face.
 # It pushes onto the encoder's 6 mm D-shaft: the flat is 1.5 mm off the axis and runs the last 6.5 mm of the shaft, and the shaft's tip is the stop.
 # It prints outer face down, so the socket points straight up and the grooves run vertically.
-KN_X0, KN_X1, KN_R = 246.0, 258.0, 16.0          # back face (2 mm off the side of the case, clear of the bushing's end when pressed), outer face, radius
+# Its back face is 1 mm off the side of the case, which leaves 0.5 mm when it is pressed (the switch travels 0.5 mm). The encoder's threaded bushing stands
+# 1.1 mm out of the side of the case, so the back of the knob has a pocket that goes over the end of it.
+KN_X0, KN_X1, KN_R = 245.0, 257.0, 16.0          # back face, outer face, radius
 KN_TIP, KN_SHAFT, KN_FLAT = 253.0, 3.05, 1.55    # where the shaft's tip sits, and the socket: radius, and the flat's distance from the axis
+KN_POCKET = (4.2, 1.6)                           # the pocket over the bushing's end (7 mm thread, ending at X 245.06): radius and depth. It also takes the round part of the shaft, before its flat starts
 KN_GROOVES, KN_CUT = 54, 0.85                    # number of grooves, and the side of the square that cuts each one (0.6 mm deep)
 def knob():
     ky, kz = F(0, KV, KW)[1:]
@@ -138,10 +141,10 @@ def knob():
     for i in range(KN_GROOVES):
         t = tbm.copy(tool); m = adsk.core.Matrix3D.create()
         m.setToRotation(2*math.pi*i/KN_GROOVES, adsk.core.Vector3D.create(1, 0, 0), P(0, ky, kz)); tbm.transform(t, m); cuts.append(t)
-    # the socket: a short wide mouth over the round part of the shaft, then the D
-    cuts.append(cyl(ax(KN_X0 - 0.1), ax(KN_X0 + 0.7), 3.6))
+    # the pocket over the bushing's end, then the D socket
+    cuts.append(cyl(ax(KN_X0 - 0.1), ax(KN_X0 + KN_POCKET[1]), KN_POCKET[0]))
     fn = (0.0, 0.866, 0.5)                        # the way the shaft's flat faces in the model; on the real part it turns with the shaft
-    cuts.append(SUB(cyl(ax(KN_X0 + 0.6), ax(KN_TIP), KN_SHAFT), [halfspace((KN_X0, ky + fn[1]*KN_FLAT, kz + fn[2]*KN_FLAT), fn)]))
+    cuts.append(SUB(cyl(ax(KN_X0 + KN_POCKET[1] - 0.1), ax(KN_TIP), KN_SHAFT), [halfspace((KN_X0, ky + fn[1]*KN_FLAT, kz + fn[2]*KN_FLAT), fn)]))
     return SUB(body, cuts)
 FINTOP, BOSSR = 175.8, 2.5                    # how far up the key module's fins go, and the radius of the bosses on them: as much as clears the sockets and parts under the NeoKey (177.9 or 3.0 touch them)
 SKIP = {(16, 178, 'W'), (228, 178, 'E'), (228, 178, 'W')}      # braces left off because something is in the way, as (u, v, side): the top two bezel screw heads, and the key module's STEMMA QT plug

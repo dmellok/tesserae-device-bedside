@@ -54,6 +54,9 @@ Fusion, and needs fonttools, manifold3d and numpy; the rows and icons are a list
 `knob.stl` is the knob for the rotary encoder: 32 mm across, 12 mm long, straight knurl. It prints outer face down with no supports and pushes onto
 the encoder's 6 mm D-shaft. The socket is 6.1 mm with its flat 0.05 mm clear of the shaft's; if it is loose or will not go on, say which.
 
+Pushed fully home, its back face is 1 mm off the side of the case (it was 2 mm, which looked proud), and 0.5 mm off when the knob is pressed. A pocket
+in the back, 8.4 mm across and 1.6 mm deep, goes over the end of the encoder's threaded bushing, which stands 1.1 mm out of the side of the case.
+
 ## Case parts
 
 The six case parts, each turned to the way it prints and numbered in the order to print them: black first, then beige.
