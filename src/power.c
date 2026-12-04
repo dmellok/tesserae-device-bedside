@@ -78,6 +78,23 @@ bool power_tick(void)
     return changed;
 }
 
+bool power_detect(void)
+{
+    static uint32_t last; static int run; static float first;
+    uint32_t now = to_ms_since_boot(get_absolute_time());
+    if (last && now - last < 1000) return false;
+    last = now;
+    float b = read_v(0), u = read_v(1);
+    bool ok = b > 3.0f && b < 4.35f && (u < 0.3f || (u > 4.4f && u < 5.6f));
+    if (ok && run && (b - first > 0.08f || first - b > 0.08f)) ok = false;    /* a floating pin wanders */
+    if (!ok) { run = 0; return false; }
+    if (!run) first = b;
+    if (++run < 15) return false;
+    run = 0;
+    printf("power: a battery is fitted (%d mV, USB %d mV)\n", (int)(b * 1000), (int)(u * 1000));
+    return true;
+}
+
 bool  power_on_battery(void) { return s_on_batt; }
 bool  power_low(void)        { return s_low; }
 int   power_percent(void)    { return s_pct < 0 ? 0 : s_pct; }

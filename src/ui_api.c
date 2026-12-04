@@ -83,7 +83,7 @@ bool local_set(const char *key, const char *val)
     else if (!strcmp(key, "spk_hpf"))      { if (v < 0 || v > 4) return false; S.spk_hpf = v; return true; }
     else if (!strcmp(key, "spk_limit"))    { if (v < 0 || v > 2) return false; S.spk_limit = v; return true; }
     else if (!strcmp(key, "test"))         { if (v < 0 || v > 4) return false; S.test = v; S.test_until = v ? now_ms() + 20000u : 0; return true; }
-    else if (!strcmp(key, "power_mon"))    { S.power_mon = v != 0; if (!S.power_mon && S.on_battery) { S.on_battery = false; state_changed(); } return true; }
+    else if (!strcmp(key, "power_mon"))    { S.power_mon = v != 0; S.power_off = v == 0; if (!S.power_mon && S.on_battery) { S.on_battery = false; state_changed(); } return true; }
     else if (!strcmp(key, "rec"))          { if (strlen(val) >= sizeof S.rec) return false; snprintf(S.rec, sizeof S.rec, "%s", val); }
     else if (!strcmp(key, "refresh_mode")) { if (v < 0 || v > 2) return false; S.refresh_mode = v; s_req = LREQ_REFRESH; return true; }
     else if (!strcmp(key, "turn_hints"))   { S.turn_hints = v != 0; if (s_mode == M_LIST || s_mode == M_CHOICE) mark_screen(); return true; }
@@ -209,7 +209,7 @@ static uint32_t   s_ext_changed_at;
 static void ext_pack(ext_blob_t *b)
 {
     memset(b, 0, sizeof *b);
-    b->speaker = S.speaker; b->power_mon = S.power_mon;
+    b->speaker = S.speaker; b->power_mon = S.power_mon ? 1 : S.power_off ? 2 : 0;   /* 0: never set (found by itself when fitted) */
     /* bit 7 marks this layout: bit 0 set = turn counts on (before it, set meant off, and the
      * default was on; an old blob now reads as off, the new default); bit 1 set = quick menus
      * off; bit 2 set = settle full; bits 3-4: clock updates + 1; bit 5: Live demo; bit 6: large text */
@@ -246,7 +246,7 @@ void ext_load(void)
     ext_blob_t b;
     int wiz = 0;
     if (config_blob_load(5, EXT_MAGIC, &b, sizeof b)) {
-        S.speaker = b.speaker; S.power_mon = b.power_mon;
+        S.speaker = b.speaker; S.power_mon = b.power_mon == 1; S.power_off = b.power_mon == 2;
         S.turn_hints = (b.rsv0 & 0x80) ? (b.rsv0 & 1) != 0 : false;
         S.quick_menus = !(b.rsv0 & 2); S.settle_full = (b.rsv0 & 4) != 0;
         if ((b.rsv0 >> 3) & 3) S.clock_du = ((b.rsv0 >> 3) & 3) - 1;

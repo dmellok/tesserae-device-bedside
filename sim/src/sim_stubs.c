@@ -11,6 +11,7 @@
 /* ---- power ---- */
 void  power_init(void) {}
 bool  power_tick(void) { return false; }
+bool  power_detect(void) { return false; }
 bool  power_on_battery(void) { return false; }
 bool  power_low(void) { return false; }
 int   power_percent(void) { return 100; }

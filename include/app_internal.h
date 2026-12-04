@@ -39,6 +39,7 @@
 #include "audio.h"
 #include "power.h"
 #include "ha.h"
+#include "hapi.h"
 #include "live.h"
 #include "radio.h"
 #include "pico/stdio/driver.h"

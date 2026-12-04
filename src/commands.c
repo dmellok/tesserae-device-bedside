@@ -73,9 +73,23 @@ static void exec_command(const char *name, const char *value)
         return;
     }
     else if (!strcmp(name, "mqtt"))      { ha_configure(value); return; }
+    else if (!strcmp(name, "hapi"))      { if (!hapi_configure(value)) printf("hapi: rejected %.20s\n", value); return; }
     else if (!strcmp(name, "live_src")) {    /* "<slot key>|<entity id or topic>" */
         const char *bar = strchr(value, '|');
         if (bar) for (int i = 0; i < LV_COUNT; i++) if (!strncmp(value, live_key(i), (size_t)(bar - value)) && live_key(i)[bar - value] == 0) live_set_source(i, bar + 1);
+        return;
+    }
+    else if (!strcmp(name, "live_name") || !strcmp(name, "live_kind")) {   /* "<slot key>|<name>", "<slot key>|<0..3>" */
+        const char *bar = strchr(value, '|');
+        if (bar) for (int i = 0; i < LV_COUNT; i++) if (!strncmp(value, live_key(i), (size_t)(bar - value)) && live_key(i)[bar - value] == 0) {
+            if (name[5] == 'n') live_set_label(i, bar + 1); else live_set_kind(i, atoi(bar + 1));
+        }
+        local_set_dirty_full(); local_flush();
+        return;
+    }
+    else if (!strcmp(name, "live_title")) {  /* "<0..2>|<title>" */
+        if (value[0] && value[1] == '|') live_set_title(value[0] - '0', value + 2);
+        local_set_dirty_full(); local_flush();
         return;
     }
     else if (!strcmp(name, "live_base")) { live_set_ss_base(value); return; }
@@ -243,7 +257,7 @@ static void exec_command(const char *name, const char *value)
 /* A small queue filled from the lwIP context, drained by the main loop. A
  * phone can send several changes in quick succession; none is lost unless more
  * than CMDQ arrive between two passes of the loop. */
-static struct { char name[24]; char value[200]; } s_cmdq[CMDQ];
+static struct { char name[24]; char value[256]; } s_cmdq[CMDQ];   /* a Home Assistant token is 183 characters */
 static volatile uint8_t s_cmd_head, s_cmd_tail;
 
 void app_command(const char *name, const char *value)
@@ -259,12 +273,12 @@ void app_command(const char *name, const char *value)
 void drain_commands(void)
 {
     while (s_cmd_tail != s_cmd_head) {
-        char name[24], value[200];
+        char name[24], value[256];
         memcpy(name, s_cmdq[s_cmd_tail].name, sizeof name);
         memcpy(value, s_cmdq[s_cmd_tail].value, sizeof value);
         __dmb();
         s_cmd_tail = (uint8_t)((s_cmd_tail + 1) % CMDQ);
-        printf("web: %s=%s\n", name, (strcmp(name, "wifi") && strcmp(name, "mqtt")) ? value : "(hidden)");
+        printf("web: %s=%s\n", name, (strcmp(name, "wifi") && strcmp(name, "mqtt") && strncmp(value, "token|", 6)) ? value : "(hidden)");
         s_last_input_ms = to_ms_since_boot(get_absolute_time());
         exec_command(name, value);
     }
@@ -317,6 +331,7 @@ size_t app_state_json(char *buf, size_t cap)
         ADD("%s{\"v\":\"%s\",\"date\":\"%s\",\"pre\":%d,\"ok\":%d}", i ? "," : "", e->ver, e->date, e->pre, e->has_manifest); }
     ADD("]},");
     ADD("\"mqtt\":"); n += ha_status_json(buf + n, cap > n ? cap - n : 0); ADD(",");
+    ADD("\"hapi\":"); n += hapi_json(buf + n, cap > n ? cap - n : 0); ADD(",");
     ADD("\"audio\":{\"sr\":%d,\"listeners\":%d,\"cpu_pm\":%d},", AUDIO_SR, audio_listeners(), audio_cpu_permille());
     ADD("\"ui\":"); n += local_state_json(buf + n, cap > n ? cap - n : 0); ADD(",");
     ADD("\"inputs\":{\"encoder\":%d,\"keys\":%d,\"position\":%ld,\"backlight\":%u,\"night\":%d,\"labels\":[",

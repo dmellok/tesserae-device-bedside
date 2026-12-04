@@ -17,6 +17,12 @@ void  power_init(void);
 /* Every ~1 s from the main loop; true when mains or the battery level changed. */
 bool  power_tick(void);
 
+/* Every ~1 s while the Battery backup setting has never been set: true once
+ * the sense lines have looked like a fitted PowerBoost for 15 s running (a
+ * steady LiPo voltage on Bat, and USB at about 5 V or about 0 V). A reset of
+ * the settings would otherwise leave a fitted battery unread. */
+bool  power_detect(void);
+
 bool  power_on_battery(void);   /* no mains on the USB-C input */
 bool  power_low(void);          /* on battery and LBO tripped or the cell under ~3.4 V */
 int   power_percent(void);      /* LiPo charge estimate from its voltage, 0..100 */

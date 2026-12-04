@@ -140,6 +140,18 @@ size_t rest_sink_bytes(void);            /* of the download in progress: body by
 bool rest_download_range(char *url, size_t url_cap, uint32_t off, uint32_t len, uint8_t *dst,
                          size_t *got, uint32_t *total, uint32_t timeout_ms);
 
+/* A request is in flight. The client takes one at a time, and its idle hook
+ * runs the rest of the panel while it waits: anything that might start another
+ * from there asks this first. */
+bool rest_busy(void);
+
+/* A request to another HTTP API (Home Assistant's), with a bearer token (NULL
+ * for none) and a JSON body (NULL for none). With a sink the body goes there
+ * (*sink_len bytes; a body longer than the sink is cut, not refused); without
+ * one, *body_out points at it, NUL-terminated, until the next request. */
+rest_status_t rest_call(const char *method, const char *url, const char *bearer, const char *body,
+                        uint8_t *sink, size_t sink_cap, size_t *sink_len, const char **body_out, int *http, uint32_t timeout_ms);
+
 /* Wall clock: set from every response's Date header (no SNTP needed on a LAN).
  * 0 until the first response. */
 uint32_t rest_epoch_now(void);

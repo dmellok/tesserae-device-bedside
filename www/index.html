@@ -222,6 +222,32 @@ nav .brand,nav .side-foot{display:none}
 .hal .tick{display:flex;align-items:center;gap:10px;font-size:14px;margin-top:12px}
 .hal .tick input{width:20px;height:20px;flex:none}
 .yaml{margin:10px 0 8px;max-height:200px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;font:11.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre;-webkit-user-select:text;user-select:text}
+.pick{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:9px 12px;min-height:46px;font-size:15px;cursor:pointer}
+.pick b{font-weight:600;display:block} .pick small{display:block;font-size:12px;color:var(--sub);word-break:break-all}
+.pk-t{flex:1;min-width:0} .pk-v{flex:none;font-size:13px;color:var(--sub);max-width:38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
+.pick.none b{font-weight:500;color:var(--sub)}
+.pickrow{display:flex;gap:6px;align-items:stretch;margin-top:8px} .pickrow .pick{flex:1;min-width:0}
+.pickrow .x{flex:none;width:44px;border:0;border-radius:12px;background:var(--soft);font-size:20px;color:var(--sub);cursor:pointer}
+.pickrow .k{flex:none;width:34%;max-width:150px;align-self:center;font-size:14px}
+.pickrow input.k,.lvg input.lvt{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 10px;min-width:0;align-self:stretch;-webkit-user-select:text;user-select:text}
+.lvg input.lvt{font-weight:700;font-size:15px;width:60%;max-width:260px}
+.lvg select.lvk{display:block;margin:6px 0 0 auto;width:calc(100% - min(34%,150px) - 6px);border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--sub)}
+.lvg{margin-top:16px} .lvg:first-child{margin-top:12px} .lvg h4{margin:0;font-size:15px} .lvg p{margin:6px 0 0;font-size:12.5px;color:var(--sub);line-height:1.4}
+.pk{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+.pk-sheet{background:var(--card);width:100%;max-width:560px;max-height:86vh;border-radius:20px 20px 0 0;display:flex;flex-direction:column;box-shadow:0 -8px 40px rgba(0,0,0,.25)}
+@media (min-width:700px){.pk{align-items:center}.pk-sheet{border-radius:20px;max-height:78vh}}
+.pk-head{display:flex;align-items:center;gap:10px;padding:16px 16px 8px} .pk-head h3{flex:1;margin:0;font-size:17px}
+.pk-head button{border:0;background:var(--soft);border-radius:99px;width:36px;height:36px;font-size:18px;color:var(--sub);cursor:pointer}
+.pk-search{margin:0 16px 8px;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:11px 12px;font-size:16px;-webkit-user-select:text;user-select:text}
+.pk-list{overflow:auto;-webkit-overflow-scrolling:touch;padding:0 8px 8px;flex:1;min-height:140px}
+.pk-it{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:none;border-radius:12px;padding:10px 8px;font-size:15px;cursor:pointer}
+.pk-it:hover,.pk-it:focus-visible,.pk-it.on{background:var(--soft)}
+.pk-it b{display:block;font-weight:600} .pk-it small{display:block;font-size:12px;color:var(--sub);word-break:break-all}
+.pk-c{flex:none;width:22px;height:22px;border-radius:7px;border:2px solid var(--sub);display:grid;place-items:center;font-size:14px;line-height:1;color:var(--acc-ink)}
+.pk-it.on .pk-c{background:var(--acc);border-color:var(--acc)}
+.pk-foot{display:flex;gap:8px;padding:10px 16px 16px;border-top:1px solid var(--line)} .pk-foot .btn{flex:1}
+.pk-msg{padding:28px 16px;text-align:center;color:var(--sub);font-size:14px}
+a.go{color:inherit;font-weight:600}
 /*/css:shared*/
 /* desktop: sidebar, wider page, cards flow in columns */
 @media (min-width:1000px){
@@ -504,7 +530,17 @@ nav .brand,nav .side-foot{display:none}
   </div>
 
   <h2>Home Assistant</h2>
-  <!--part:ha-->
+  <!--part:ha n=2-->
+  <div class="card" id="c-hapi">
+    <div class="ttl"><div class="ic" data-i="house"></div><div class="t" id="hp-state">Home Assistant<small id="hp-err"></small></div></div>
+    <form id="f-hp">
+      <label class="fld"><span>Address</span><input name="url" placeholder="http://192.168.1.10:8123" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label class="fld"><span>Long-lived access token</span><input name="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="paste it here"></label>
+      <div class="inl" style="margin-top:14px"><button class="btn pri" style="flex:1">Save and connect</button><button class="btn dan" type="button" id="hp-forget" hidden>Remove token</button></div>
+    </form>
+    <div class="hint" style="text-align:left;margin-top:10px">With a token the panel reads and switches your entities itself: pick what the Live page shows (<a class="go" href="#" data-goto="c-live">Live dashboard</a>) and which lights and A/C the panel controls, with nothing to write in Home Assistant. To make one: in Home Assistant, your profile (bottom left) › Security › Long-lived access tokens › Create token. The address is used exactly as typed: add :8123 if your Home Assistant is on its usual port, and nothing if it answers without one. Use a number, not a .local name, which the panel can't look up.</div>
+    <div class="hal sub" id="ha-link"></div>
+  </div>
   <div class="card">
     <div class="ttl"><div class="ic" data-i="house"></div><div class="t" id="ha-state">MQTT<small id="ha-err"></small></div>
       <label class="sw"><input type="checkbox" id="ha-on"><span></span></label></div>
@@ -524,7 +560,6 @@ nav .brand,nav .side-foot{display:none}
       <button class="btn pri w" style="margin-top:14px">Save and connect</button>
     </form>
     <div class="hint" style="text-align:left;margin-top:10px">With the MQTT integration in Home Assistant, the panel appears as one device with every control here: sleep sounds, rain and thunder, the dawn chorus, alarms, lights and A/C, night mode, the dashboard, and an Events entity for automations.</div>
-    <div class="hal sub" id="ha-link"></div>
   </div>
 
   <h2>Buttons</h2>
@@ -567,6 +602,7 @@ nav .brand,nav .side-foot{display:none}
       <label class="fld"><span>Live colours</span><select data-pset="live_dark"><option value="0">Light</option><option value="1">Dark</option><option value="2">Dark at night</option></select></label>
     </div>
     <div class="row" style="margin-top:14px"><div style="flex:1">Demo data<small style="display:block;color:var(--sub);font-size:12px">Fill the Live page with sample weather, room, home and calendar values</small></div><label class="sw"><input type="checkbox" id="live_demo" data-set="live_demo"><span></span></label></div>
+    <div class="hint" style="text-align:left;margin-top:10px">What the Live page's tiles show (outside, bedroom, home, reminders) is chosen under <a class="go" href="#" data-goto="c-live">Live dashboard</a>.</div>
     <div class="lbl">Shows</div>
     <div id="shows"></div>
     <div class="hint" style="text-align:left;margin-top:12px" id="vp"></div>
@@ -594,14 +630,16 @@ nav .brand,nav .side-foot{display:none}
 
   <h2>Live dashboard</h2>
   <!--part:live-->
-  <div class="card">
-    <div style="font-size:14px;color:var(--sub)">Each tile reads a Home Assistant entity through MQTT Statestream (type its entity id, like <b>sensor.bedroom_temperature</b>), or any MQTT topic. Leave one empty to use <b>bedside/live/&lt;name&gt;</b>, which an automation can publish to.</div>
-    <div class="grid2">
+  <div class="card" id="c-live">
+    <div class="hint" style="text-align:left;margin:0" id="lv-how"></div>
+    <div id="lv-groups"></div>
+    <label class="fld" style="margin-top:16px"><span>Location (lat, lon) for sunrise</span><input id="lv-loc" inputmode="decimal" autocapitalize="off" spellcheck="false"></label>
+    <details class="more"><summary>Other sources: MQTT topics and Statestream</summary>
+      <div style="font-size:14px;color:var(--sub)">Every value on the page, one a row. A row can hold an entity id (read with the token, or without one through MQTT Statestream) or any MQTT topic. Leave one empty to use <b>bedside/live/&lt;name&gt;</b>, which an automation can publish to. A row filled in here wins over the weather entity and the calendar above.</div>
       <label class="fld"><span>Statestream base topic</span><input id="lv-base" autocapitalize="off" spellcheck="false"></label>
-      <label class="fld"><span>Location (lat, lon) for sunrise</span><input id="lv-loc" inputmode="decimal" autocapitalize="off" spellcheck="false"></label>
-    </div>
-    <div id="lv-slots"></div>
-    <div class="hal" id="lv-ss"></div>
+      <div id="lv-slots"></div>
+      <div class="hal" id="lv-ss"></div>
+    </details>
   </div>
 
   <h2>Software</h2>
@@ -1013,7 +1051,7 @@ function haSave(on){const f=$('#f-ha');touch('ha',6000);
   cmd('mqtt='+enc(v));f.pass.value='';toast(on?'Connecting to the broker…':'Home Assistant off')}
 $('#f-ha').onsubmit=e=>{e.preventDefault();$('#ha-on').checked=true;haSave(true)};
 $('#ha-on').onchange=e=>haSave(e.target.checked);
-function renderHA(){const m=st.mqtt;if(!m)return;halLive();
+function renderHA(){const m=st.mqtt;if(!m)return;renderHP();halLive();
   $('#ha-state').firstChild.textContent='MQTT · '+m.state+(m.state==='announcing'?` ${m.announced}/${m.entities}`:'');
   $('#ha-err').textContent=m.error||(m.host?`${m.user||'anonymous'} @ ${m.host}:${m.port}`:'Set the broker to connect');
   const f=$('#f-ha');
@@ -1108,9 +1146,8 @@ actions:
   if(fan)y+=halIf(`states('${e}') in modes and state_attr('${e}', 'fan_mode') in fans`,halPub(`${base}/set/fan`,`fans.index(state_attr('${e}', 'fan_mode'))`,J),I);
   return y}
 const HAL_YAML={};
-function halMount(el){
-  el.innerHTML=`<h3>Link your lights and A/C</h3>
-    <p>Lights and A/C on the panel are the panel's own controls. One automation in Home Assistant links each to yours, both ways: the panel switches the room, and the panel shows what the room is doing. Type the entity id, copy its automation, and paste it into Home Assistant.</p>
+function halOldMount(el){
+  el.innerHTML=`<p>The other way to link them, if you would sooner not give the panel a token: one automation in Home Assistant for each, both ways, over MQTT. Type the entity id, copy its automation, and paste it into Home Assistant. Use this or the token, not both.</p>
     <label class="fld"><span>Your light, or a group of lights</span><input data-hal="light" placeholder="light.bedroom" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     <label class="fld"><span>These lights</span><select data-hal="kind"><option value="dim">Dim</option><option value="ct">Dim, and change from warm to night</option><option value="sw">Only switch on and off</option></select></label>
     <div data-hal-out="light"></div>
@@ -1120,21 +1157,125 @@ function halMount(el){
     <div class="lbl">Where the entity ids are</div>
     <p>In Home Assistant, Settings › Devices &amp; services › Entities. Search for the light or the A/C and open it: the entity id is under the cog. For several lights, make a group first (Settings › Devices &amp; services › Helpers › Create helper › Group) and use the group's id.</p>
     <div class="lbl">To paste an automation into Home Assistant</div>
-    <ol><li>Settings › Automations &amp; scenes › Create automation › Create new automation.</li><li>The three dots at the top right › Edit in YAML.</li><li>Select everything there, paste, and press Save.</li></ol>
-    <div class="lbl">Try it</div>
-    <div class="live" data-hal-live></div>
-    <div class="grid2"><button class="btn" type="button" data-hal-try="lights">Switch the lights</button><button class="btn" type="button" data-hal-try="ac">Switch the A/C</button></div>
-    <p style="margin-top:10px">Press one: the room should follow within a second or two. Then switch the light or the A/C in Home Assistant: the line above follows about three seconds later.</p>`;
+    <ol><li>Settings › Automations &amp; scenes › Create automation › Create new automation.</li><li>The three dots at the top right › Edit in YAML.</li><li>Select everything there, paste, and press Save.</li></ol>`;
   el.querySelectorAll('[data-hal]').forEach(i=>{
     const k=i.dataset.hal;
     if(i.type==='checkbox')i.checked=halGet(k)==='1';else if(halGet(k))i.value=halGet(k);
     const on=()=>{halPut(k,i.type==='checkbox'?(i.checked?'1':''):i.value.trim().toLowerCase());halRender(i)};
     i.oninput=on;i.onchange=on});
   el.onclick=async e=>{
-    const c=e.target.closest('[data-hal-copy]'),t=e.target.closest('[data-hal-try]');
-    if(c)toast(await copyText(HAL_YAML[c.dataset.halCopy]||'')?'Copied':'Select the text and copy it');
-    if(t&&ui){if(t.dataset.halTry==='lights')set('lights_on',ui.lights.on?0:1);else set('ac_mode',ui.ac.mode?0:(lastMode||3))}};
+    const c=e.target.closest('[data-hal-copy]');
+    if(c)toast(await copyText(HAL_YAML[c.dataset.halCopy]||'')?'Copied':'Select the text and copy it')};
   halRender()}
+/* ---- Home Assistant by its API and a token (hapi.c): the entity list, a picker, and the lights and A/C the panel switches ---- */
+const hpOn=()=>!!(st&&st.hapi&&st.hapi.has_token&&st.hapi.url);
+const HA_DOMS='light,switch,input_boolean,fan,climate,weather,calendar,sensor,binary_sensor,lock,cover,input_text,input_select';
+let haAllC=null,haAllP=null,haAllBad=0;
+function haAll(fresh){
+  if(haAllC&&(!fresh||Date.now()-haAllC.t<30000))return Promise.resolve(haAllC.list);
+  if(haAllP)return haAllP;
+  haAllP=(async()=>{try{
+    for(let i=0;i<8;i++){
+      const r=await fetch('/api/ha/entities?d='+HA_DOMS);
+      if(r.status===503){await new Promise(z=>setTimeout(z,600));continue}      /* the panel is in the middle of another request */
+      const t=await r.text(); if(!r.ok)throw new Error(t||'Home Assistant did not answer');
+      const list=t.split('\n').filter(Boolean).map(l=>{const f=l.split('\t');return{id:f[0],name:f[1]||f[0],state:f[2]||'',unit:f[3]||''}}).sort((a,b)=>a.name.localeCompare(b.name));
+      haAllC={t:Date.now(),list,by:Object.fromEntries(list.map(e=>[e.id,e]))};return list}
+    throw new Error('The panel is busy. Try again in a moment.')}
+    catch(e){haAllBad=Date.now();throw e}finally{haAllP=null}})();
+  return haAllP}
+const haName=id=>(haAllC&&haAllC.by[id]&&haAllC.by[id].name)||'';
+const pickBtn=(attr,id,empty,val)=>`<button type="button" class="pick${id?'':' none'}" ${attr}><span class="pk-t"><b>${id?escH(haName(id)||id):empty}</b>${id&&haName(id)?`<small>${escH(id)}</small>`:''}</span>${val?`<span class="pk-v">${escH(val)}</span>`:''}</button>`;
+/* o: {title, domains, multi, value (an id, or a list of them), max}. Resolves with the id ('' for none), the list, or undefined when closed. */
+function pickEntity(o){return new Promise(res=>{
+  const sel=new Set(o.multi?(o.value||[]):[]), ov=document.createElement('div'); ov.className='pk';
+  ov.innerHTML=`<div class="pk-sheet" role="dialog" aria-modal="true" aria-label="${escH(o.title)}"><div class="pk-head"><h3>${escH(o.title)}</h3><button type="button" data-x aria-label="Close">×</button></div>
+    <input class="pk-search" type="search" placeholder="Search by name or entity id" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Search">
+    <div class="pk-list"><div class="pk-msg">Asking Home Assistant…</div></div>
+    <div class="pk-foot">${o.multi?'<button class="btn pri" type="button" data-ok>Done</button>':'<button class="btn" type="button" data-none>None</button>'}</div></div>`;
+  document.body.appendChild(ov);
+  const q=ov.querySelector('.pk-search'), box=ov.querySelector('.pk-list'); let list=[];
+  const key=e=>{if(e.key==='Escape')done(undefined)};
+  const done=v=>{ov.remove();document.removeEventListener('keydown',key);res(v)};
+  document.addEventListener('keydown',key);
+  const draw=()=>{
+    const t=q.value.trim().toLowerCase(), all=list.filter(e=>o.domains.includes(e.id.split('.')[0]));
+    const known=new Set(all.map(e=>e.id)), gone=o.multi?[...sel].filter(id=>!known.has(id)).map(id=>({id,name:id,state:'not in Home Assistant',unit:''})):[];
+    const rows=gone.concat(all).filter(e=>!t||e.name.toLowerCase().includes(t)||e.id.includes(t));
+    box.innerHTML=rows.length?rows.slice(0,400).map(e=>{const on=o.multi?sel.has(e.id):e.id===o.value;
+        return `<button type="button" class="pk-it${on?' on':''}" data-id="${escH(e.id)}" aria-pressed="${on}">${o.multi?`<span class="pk-c">${on?'✓':''}</span>`:''}<span class="pk-t"><b>${escH(e.name)}</b><small>${escH(e.id)}</small></span><span class="pk-v">${escH(e.state+(e.unit?' '+e.unit:''))}</span></button>`}).join('')
+      :`<div class="pk-msg">${all.length?'Nothing matches.':'Home Assistant has none of these.'}</div>`;
+    if(o.multi)ov.querySelector('[data-ok]').textContent=sel.size?`Done · ${sel.size} chosen`:'Done · none chosen'};
+  q.oninput=draw;
+  ov.onclick=e=>{
+    if(e.target===ov||e.target.closest('[data-x]'))return done(undefined);
+    if(e.target.closest('[data-none]'))return done('');
+    if(e.target.closest('[data-ok]'))return done([...sel]);
+    const it=e.target.closest('.pk-it'); if(!it)return;
+    const id=it.dataset.id; if(!o.multi)return done(id);
+    if(sel.has(id))sel.delete(id);else{if(o.max&&sel.size>=o.max){toast(`${o.max} at most`);return}sel.add(id)}
+    const sc=box.scrollTop;draw();box.scrollTop=sc};
+  haAll(true).then(l=>{list=l;draw();if(matchMedia('(min-width:700px)').matches)q.focus()}).catch(err=>{box.innerHTML=`<div class="pk-msg">${escH(err.message)}</div>`})})}
+function hpNeed(){if(hpOn())return false;toast("Add Home Assistant's address and token first");gotoCard('c-hapi');return true}
+function gotoCard(id){
+  const e=document.getElementById(id); if(!e)return;
+  const t=e.closest('section.tab'); if(t&&!t.classList.contains('on')){const b=document.querySelector(`[data-tab="${t.id.slice(2)}"]`);if(b)b.click()}
+  let h=e.previousElementSibling; if(!h&&e.parentElement.classList.contains('grp'))h=e.parentElement.firstElementChild;
+  if(e.classList.contains('folded')){const hd=e.parentElement.querySelector('h2.shut')||(e.parentElement.previousElementSibling&&e.parentElement.previousElementSibling.querySelector&&e.parentElement.previousElementSibling.querySelector('h2.shut'));if(hd)hd.click()}
+  setTimeout(()=>(h&&h.tagName==='H2'?h:e).scrollIntoView({behavior:'smooth',block:'start'}),60)}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-goto]');if(a){e.preventDefault();gotoCard(a.dataset.goto)}});
+function halMount(el){
+  el.innerHTML=`<div data-hp-new></div><details class="more"><summary>Without a token: automations over MQTT</summary><div data-hal-old></div></details>`;
+  halOldMount(el.querySelector('[data-hal-old]'));
+  el.addEventListener('click',async e=>{
+    const t=e.target.closest('[data-hal-try]'),p=e.target.closest('[data-hp-pick]'),x=e.target.closest('[data-hp-x]'),h=(st&&st.hapi)||{};
+    if(t&&ui){if(t.dataset.halTry==='lights')set('lights_on',ui.lights.on?0:1);else set('ac_mode',ui.ac.mode?0:(lastMode||3))}
+    if(x){cmd('hapi='+enc('lights|'+(h.lights||[]).filter(i=>i!==x.dataset.hpX).join(',')));return}
+    if(!p||hpNeed())return;
+    if(p.dataset.hpPick==='lights'){
+      const v=await pickEntity({title:'Lights the panel switches',domains:['light','switch','input_boolean','fan'],multi:true,value:h.lights||[],max:6});
+      if(v){await cmd('hapi='+enc('lights|'+v.join(',')));toast(v.length?'Saved':'No lights linked')}
+    }else{
+      const v=await pickEntity({title:'A/C the panel controls',domains:['climate'],value:h.ac||''});
+      if(v!==undefined){await cmd('hapi='+enc('ac|'+v));toast(v?'Saved':'No A/C linked')}}});
+  el.addEventListener('change',e=>{const o=e.target.closest('[data-hp-opt]');if(o){touch('hp_'+o.dataset.hpOpt,3000);cmd('hapi='+enc(o.dataset.hpOpt+'|'+(o.checked?1:0)))}});
+  hpFill(el)}
+function hpFill(el){
+  const n=el.querySelector('[data-hp-new]'); if(!n)return;
+  const h=(st&&st.hapi)||{}, on=hpOn(), L=h.lights||[];
+  n.innerHTML=`<h3>Lights and A/C</h3>`+(on?`
+    <p>The panel's Lights and A/C switch these, and follow them when they are switched somewhere else (within about ten seconds). Lights are dimmed; anything else is switched on and off.</p>
+    <div class="lbl">Lights</div>
+    ${L.map(id=>`<div class="pickrow">${pickBtn('data-hp-pick="lights"',id,'',haAllC&&haAllC.by[id]?haAllC.by[id].state:'')}<button class="x" type="button" data-hp-x="${escH(id)}" aria-label="Remove ${escH(haName(id)||id)}">×</button></div>`).join('')}
+    <button class="btn w" type="button" data-hp-pick="lights" style="margin-top:8px">${L.length?'Change the lights':'Choose lights'}</button>
+    <label class="tick"><input type="checkbox" data-hp-opt="ct"${h.ct?' checked':''}><span>Warm and Night also set the colour temperature (2700 K and 2200 K)</span></label>
+    <div class="lbl">A/C</div>
+    ${pickBtn('data-hp-pick="ac"',h.ac,'Choose the A/C',h.ac&&haAllC&&haAllC.by[h.ac]?haAllC.by[h.ac].state:'')}
+    <label class="tick"><input type="checkbox" data-hp-opt="fan"${h.fan?' checked':''}><span>Link the fan speed too. Only if your A/C's fan modes are auto, low, medium and high.</span></label>
+    <div class="lbl">Try it</div>
+    <div class="live" data-hal-live></div>
+    <div class="grid2"><button class="btn" type="button" data-hal-try="lights">Switch the lights</button><button class="btn" type="button" data-hal-try="ac">Switch the A/C</button></div>`
+  :`<p>Add Home Assistant's address and an access token, then choose here which lights and A/C the panel's own Lights and A/C switch. No automations to write.</p>`);
+  halLive.t=''}
+let hpSig='';
+function renderHP(){
+  const h=st.hapi; if(!h)return;
+  $('#hp-state').firstChild.textContent='Home Assistant · '+h.state;
+  $('#hp-err').textContent=h.error||(h.has_token?h.url:'Add the address and a token to pick entities');
+  const f=$('#f-hp');
+  if(!held('hp')&&!f.contains(document.activeElement)){f.url.value=h.url;f.token.placeholder=h.has_token?'saved: paste a new one to replace it':'paste it here'}
+  $('#hp-forget').hidden=!h.has_token;
+  if(hpOn()&&h.state==='connected'&&!haAllC&&!haAllP&&Date.now()-haAllBad>30000)haAll().then(()=>{hpSig='';lvSig=''}).catch(()=>{});
+  const sig=JSON.stringify([h.has_token,h.url,h.lights,h.ac,held('hp_ct')?0:h.ct,held('hp_fan')?0:h.fan,!!haAllC]);
+  if(sig!==hpSig){hpSig=sig;$$('.hal').forEach(hpFill);lvSig=''}}
+$('#f-hp').onsubmit=async e=>{e.preventDefault();const f=e.target,u=f.url.value.trim(),t=f.token.value.trim();
+  if(!u){toast("Enter Home Assistant's address");return}
+  if(!t&&!(st.hapi&&st.hapi.has_token)){toast('Paste the access token');return}
+  touch('hp',6000);haAllC=null;haAllBad=0;
+  await cmd('hapi='+enc('url|'+u)); if(t)await cmd('hapi='+enc('token|'+t));
+  f.token.value='';toast('Asking Home Assistant…')};
+$('#hp-forget').onclick=async()=>{if(!confirm('Remove the access token from the panel? The tiles and the lights and A/C it reads with it stop updating.'))return;
+  haAllC=null;await cmd('hapi='+enc('token|'));toast('Token removed')};
 function halRender(from){
   const base=(st&&st.mqtt&&st.mqtt.base)||'bedside', L=halGet('light'), A=halGet('ac'), kind=halGet('kind')||'dim';
   HAL_YAML.light=halOk(L)?halLightsYaml(L,kind,base):''; HAL_YAML.ac=halOk(A)?halAcYaml(A,halGet('fan')==='1',base):'';
@@ -1150,7 +1291,7 @@ function halLive(){
   if(!ui)return;
   const m=st.mqtt||{}, base=m.base||'bedside';
   if(base!==halLive.base){halLive.base=base;halRender()}
-  const t=`Panel: lights ${ui.lights.on?'on, '+ui.lights.bright+' %':'off'} · A/C ${ui.ac.mode?['','heat','fan','cool','dry'][ui.ac.mode]+(ui.ac.mode===2?'':', '+ui.ac.sp+' °C'):'off'}`+(m.state==='connected'?'':' · the broker is not connected');
+  const t=`Panel: lights ${ui.lights.on?'on, '+ui.lights.bright+' %':'off'} · A/C ${ui.ac.mode?['','heat','fan','cool','dry'][ui.ac.mode]+(ui.ac.mode===2?'':', '+ui.ac.sp+' °C'):'off'}`+(hpOn()?((st.hapi.state==='connected')?'':' · Home Assistant: '+st.hapi.state):(m.state==='connected'?'':' · the broker is not connected'));
   $$('[data-hal-live]').forEach(e=>{if(e.textContent!==t)e.textContent=t})}
 halMount($('#ha-link'));
 /* ---- software: releases on GitHub, installed over the air ---- */
@@ -1432,21 +1573,63 @@ function renderPanelSettings(){
   if(p.temp_sensed!=null)$('#wf-hint').textContent=`Forcing ${p.temp_forced} °C. ${p.temp_sensed>=0?`The board's own sensor reads ${p.temp_sensed} °C.`:"The board's own sensor can't be read."} The controller picks its e-ink waveform by temperature, but its sensor is on the driver board, not the glass, and reads warm after a lot of refreshing, which fades the picture. Lower is darker; keep it within a few degrees of the room.`;
   renderSoftware(); renderDesk(); renderHW();
   renderHome(p);
+  renderLiveCard();
+}
+/* The Live page's tiles: an entity each, picked from Home Assistant. "@weather" and "@cal" are the two that fill several values. */
+const LV_ANY=['binary_sensor','sensor','lock','cover','switch','light','input_boolean','input_select','input_text','climate','fan'];
+/* [title (a number: one of the panel's three, which can be renamed), rows, note]; a row: [slot, its fixed name (null: it can be renamed), domains, 'watch' for a rule] */
+const LV_GROUPS=[
+  ['Outside',[['@weather','Weather',['weather']]],'Its temperature and conditions, and from its forecast today\'s high and low and the chance of rain by the hour.'],
+  [0,[['bedroom_temp','Temperature',['sensor']],['bedroom_humidity','Humidity',['sensor']]],'The large number and the line under it. Rename the tile for another room.'],
+  [1,[['front_door',null,LV_ANY,'watch'],['back_door',null,LV_ANY,'watch'],['garage',null,LV_ANY,'watch'],['washer',null,LV_ANY,'watch']],'Up to four things to keep an eye on, with your own names. The tile turns black and names the first one that needs you. Leave a row empty and it is not shown.'],
+  [2,[['bins',null,['sensor','input_text','input_select','binary_sensor']],['bins_when','Its second line',['sensor','input_text','input_select']],['@cal',null,['calendar']]],'Left: any value, with your own name for it. Right: the calendar\'s next event that starts within 36 hours.']];
+const LV_KINDS=['Needs you unless locked, closed or off','Needs you when done or finished','Only shown'];
+function renderLiveCard(){
   const lv=st.live; if(!lv)return;
+  const h=st.hapi||{}, on=hpOn(), by=Object.fromEntries(lv.slots.map(s=>[s.key,s])), val=k=>by[k]&&by[k].known?by[k].value:'';
   if(document.activeElement!==$('#lv-base'))$('#lv-base').value=lv.ss_base;
   if(document.activeElement!==$('#lv-loc'))$('#lv-loc').value=lv.lat+', '+lv.lon;
   const box=$('#lv-slots');
   if(box.contains(document.activeElement)){ lv.slots.forEach(s=>{const v=box.querySelector(`[data-v="${s.key}"]`);if(v)v.textContent=s.known?s.value:'no value yet'});return }
-  const sig=JSON.stringify(lv.slots.map(s=>[s.key,s.src,s.value,s.known]));
+  const grp=$('#lv-groups'), ae=document.activeElement;
+  if(grp.contains(ae)&&(ae.tagName==='INPUT'||ae.tagName==='SELECT'))return;       /* a name is being typed */
+  const sig=JSON.stringify([lv.slots.map(s=>[s.key,s.src,s.value,s.known,s.label,s.kind]),lv.titles,on,h.state,h.weather,h.cal,!!haAllC]);
   if(sig===lvSig)return; lvSig=sig;
+  $('#lv-how').innerHTML=on?(h.state==='connected'?'Pick an entity for each. The value it has now is on the right.':`Home Assistant: ${escH(h.error||h.state)}.`)
+    :`To pick entities, add Home Assistant's address and a token under <a class="go" href="#" data-goto="c-hapi">Home Assistant</a>. Without one, see Other sources below.`;
+  const src=k=>k==='@weather'?(h.weather||''):k==='@cal'?(h.cal||''):by[k]?by[k].src:'';
+  const now=k=>k==='@weather'?[val('outside_temp')&&val('outside_temp')+'°',val('outside_cond').replace(/_/g,' '),val('outside_high')&&val('outside_low')&&`${val('outside_high')} / ${val('outside_low')}`,val('rain_hourly')&&'rain '+val('rain_hourly').split(',')[0]+' %'].filter(Boolean).join(' · ')
+    :k==='@cal'?val('next_event'):val(k);
+  const slot=k=>by[k==='@cal'?'next_event':k]||{};
+  grp.innerHTML=LV_GROUPS.map(([title,rows,note])=>`<div class="lvg">`
+    +(typeof title==='number'?`<input class="lvt" data-lvt="${title}" value="${escH((lv.titles||[])[title]||'')}" maxlength="15" autocomplete="off" aria-label="Tile title">`:`<h4>${title}</h4>`)
+    +rows.map(([k,fixed,doms,watch])=>{const id=src(k), sl=slot(k), label=fixed||sl.label||'';
+      return `<div class="pickrow">${fixed?`<span class="k">${fixed}</span>`:`<input class="k" data-lvn="${sl.key}" value="${escH(label)}" maxlength="19" autocomplete="off" aria-label="Name on the panel">`}${pickBtn(`data-lvp="${k}"`,id,'Choose',id?(now(k)||'no value yet'):'')}${id?`<button class="x" type="button" data-lvx="${k}" aria-label="Clear ${escH(label)}">×</button>`:''}</div>`
+        +(watch&&id?`<select class="lvk" data-lvk="${k}" aria-label="When ${escH(label)} needs you">${LV_KINDS.map((n,i)=>`<option value="${i+1}"${(sl.kind||(k==='washer'?2:1))===i+1?' selected':''}>${n}</option>`).join('')}</select>`:'')}).join('')
+    +(note?`<p>${note}</p>`:'')+`</div>`).join('');
   box.innerHTML=lv.slots.map(s=>`<label class="fld"><span>${s.name} · <i data-v="${s.key}" style="font-style:normal;color:var(--ink)">${s.known?s.value.replace(/</g,'&lt;'):'no value yet'}</i></span>
     <input data-lv="${s.key}" value="${s.src.replace(/"/g,'&quot;')}" placeholder="bedside/live/${s.key}" autocapitalize="off" spellcheck="false"></label>`).join('');
   box.querySelectorAll('[data-lv]').forEach(i=>i.onchange=()=>{cmd('live_src='+enc(i.dataset.lv+'|'+i.value.trim()));toast('Saved');lvSig=''});
-  const ents=[...new Set(lv.slots.map(s=>s.src.trim()).filter(halOk))], ss=$('#lv-ss');
+  const ents=on?[]:[...new Set(lv.slots.map(s=>s.src.trim()).filter(halOk))], ss=$('#lv-ss');
   HAL_YAML.ss=ents.length?`mqtt_statestream:\n  base_topic: ${lv.ss_base||'homeassistant_states'}\n  include:\n    entities:\n`+ents.map(e=>`      - ${e}\n`).join(''):'';
-  ss.innerHTML=ents.length?`<div class="lbl">For the entity ids above, in Home Assistant</div><p>Add this to configuration.yaml and restart Home Assistant, so it sends those entities to the panel. If the file already has mqtt_statestream, add the entities to its list.</p><pre class="yaml"></pre><button class="btn w" type="button" id="lv-ss-copy">${svg('check')}Copy for configuration.yaml</button>`:'';
+  ss.innerHTML=ents.length?`<div class="lbl">For the entity ids above, in Home Assistant</div><p>With no token, add this to configuration.yaml and restart Home Assistant, so it sends those entities to the panel. If the file already has mqtt_statestream, add the entities to its list.</p><pre class="yaml"></pre><button class="btn w" type="button" id="lv-ss-copy">${svg('check')}Copy for configuration.yaml</button>`:'';
   if(ents.length){ss.querySelector('pre').textContent=HAL_YAML.ss;$('#lv-ss-copy').onclick=async()=>toast(await copyText(HAL_YAML.ss)?'Copied':'Select the text and copy it')}
 }
+$('#lv-groups').onchange=async e=>{
+  const t=e.target;
+  if(t.dataset.lvt!==undefined)await cmd('live_title='+enc(t.dataset.lvt+'|'+t.value.trim()));
+  else if(t.dataset.lvn)await cmd('live_name='+enc(t.dataset.lvn+'|'+t.value.trim()));
+  else if(t.dataset.lvk)await cmd('live_kind='+enc(t.dataset.lvk+'|'+t.value));
+  else return;
+  toast('Saved');t.blur();lvSig=''};
+$('#lv-groups').onclick=async e=>{
+  const p=e.target.closest('[data-lvp]'),x=e.target.closest('[data-lvx]'),k=(p||x||{dataset:{}}).dataset.lvp||(x&&x.dataset.lvx); if(!k)return;
+  const save=id=>cmd(k==='@weather'?'hapi='+enc('weather|'+id):k==='@cal'?'hapi='+enc('cal|'+id):'live_src='+enc(k+'|'+id));
+  if(x){await save('');lvSig='';return}
+  if(hpNeed())return;
+  const row=LV_GROUPS.flatMap(g=>g[1]).find(r=>r[0]===k), h=st.hapi||{}, cur=k==='@weather'?h.weather:k==='@cal'?h.cal:((st.live.slots.find(s=>s.key===k)||{}).src||'');
+  const v=await pickEntity({title:row[1]||((st.live.slots.find(s=>s.key===(k==='@cal'?'next_event':k))||{}).label)||'Entity',domains:row[2],value:cur});
+  if(v!==undefined){await save(v);toast(v?'Saved':'Cleared');lvSig=''}};
 
 function renderDevice(){
   const s=st,t=s.tesserae,up=s.uptime_s;
@@ -1535,6 +1718,11 @@ function wzBuild(w){
       <li>Settings › People › Users › Add user: a user for the panel, such as <b>bedside</b>. Its name and password go below.</li>
       <li>Settings › Devices &amp; services: MQTT shows as discovered. Press Add, then Submit.</li>
       <li>The broker's address is Home Assistant's own IP address: Settings › System › Network.</li></ol></div>
+      <div class="card hal"><h3>Choose entities on the panel's page</h3><p>With an access token the panel reads and switches Home Assistant's entities itself. In Home Assistant: your profile (bottom left) › Security › Long-lived access tokens › Create token.</p>
+      <div class="hint" style="text-align:left;margin:0" id="wz-hps"></div>
+      <form id="wz-hpf"><label class="fld"><span>Home Assistant's address</span><input name="url" placeholder="http://192.168.1.10:8123" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label class="fld"><span>Long-lived access token</span><input name="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <button class="btn w" style="margin-top:14px">Save and connect</button></form></div>
       <div class="card"><div class="state" id="wz-ha"></div><div class="hint" style="text-align:left;margin:0" id="wz-hah"></div>
       <form id="wz-haf"><div class="inl"><label class="fld" style="flex:3"><span>MQTT broker</span><input name="host" placeholder="192.168.1.10" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
       <label class="fld" style="flex:1"><span>Port</span><input name="port" inputmode="numeric" placeholder="1883"></label></div>
@@ -1544,6 +1732,9 @@ function wzBuild(w){
       <div class="hint" style="text-align:left">The broker's IP address: the panel can't resolve .local names. Once it connects, the panel appears in Home Assistant as one device, under Settings › Devices &amp; services › MQTT.</div>
       <div class="card hal" id="wz-link" hidden></div>`;
     halMount($('#wz-link'));
+    {const g=$('#wz-hpf'),h=st.hapi||{};g.url.value=h.url||'';g.token.placeholder=h.has_token?'saved':'paste it here';
+     g.onsubmit=async e=>{e.preventDefault();const u=g.url.value.trim(),t=g.token.value.trim();if(!u||(!t&&!h.has_token)){toast('Enter the address and the token');return}
+       haAllC=null;haAllBad=0;await cmd('hapi='+enc('url|'+u));if(t)await cmd('hapi='+enc('token|'+t));g.token.value='';toast('Asking Home Assistant…')}}
     const f=$('#wz-haf');f.host.value=m.host||'';f.port.value=m.port||'';f.user.value=m.user||'';f.pass.placeholder=m.has_pass?'unchanged':'';
     f.onsubmit=e=>{e.preventDefault();if(!f.host.value.trim()){toast('Enter the broker');return}touch('ha',6000);
       cmd('mqtt='+enc([1,f.host.value.trim(),f.port.value.trim()||'1883',f.user.value.trim(),m.prefix||'',m.base||'',f.pass.value||'*'].join('|')));f.pass.value='';toast('Connecting to the broker…')}}
@@ -1559,7 +1750,8 @@ function wzLive(w){
   if(w===4&&!held('wzal')){const a=wzAlarm(),has=!!$('#wz-at');if(!!a!==has){wzShown=null;return renderWizard()}}
   if(w===5){const m=st.mqtt||{};
     $('#wz-ha').textContent=!m.enabled||!m.host?'Not set up':m.error?'Not connected':m.state;$('#wz-hah').textContent=m.error||(m.host?`${m.user||'anonymous'} @ ${m.host}:${m.port}`:'Optional: Continue skips it.');
-    const wl=$('#wz-link');if(wl)wl.hidden=!m.host;halLive()}
+    const wl=$('#wz-link');if(wl)wl.hidden=!m.host&&!hpOn();halLive();
+    const hs=$('#wz-hps'),h=st.hapi||{};if(hs)hs.textContent=h.has_token?(h.error||'Home Assistant: '+h.state):''}
   if(w===6){const t=st.tesserae,a=(ui.alarms||[]).find(x=>x.on),m=st.mqtt||{};
     $('#wz-sum').innerHTML=`<dt>Dashboard</dt><dd>${t.frames>0&&t.paired?'Showing':t.paired?'None bound':'Not paired'}</dd>
       <dt>Alarm</dt><dd>${a?String(a.h).padStart(2,'0')+':'+String(a.m).padStart(2,'0')+' · '+escH(a.dt):'Off'}</dd>
@@ -1614,6 +1806,7 @@ poll();
 /* ---- the Device page: a row of jump chips, and each heading folds its cards (phone layout: the one long page) ---- */
 (function(){
   const dev=$('#t-device'); if(!dev)return;
+  if(dev.querySelector(':scope>.col'))return;                        /* the desktop page lays its sections out in columns: no row of chips, nothing folds */
   const hs=[...dev.querySelectorAll('h2')]; if(hs.length<5)return;      /* each heading sits in a .grp with its first card; later cards follow the .grp */
   let shut={}; try{shut=JSON.parse(localStorage.getItem('devfold')||'{}')}catch(e){}
   const body=h=>{const out=[];for(let e=h.nextElementSibling;e;e=e.nextElementSibling)out.push(e);

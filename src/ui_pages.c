@@ -89,7 +89,7 @@ void build_live_weather(layer_t *l)
     snprintf(c, sizeof c, "High %s " DOT " Low %s", hi, lo);
     op_text(l, x + 40, y + 480, F_M, G_BLACK, c);
     op_fill(l, x + 40, y + ch - 340, lw - 80, 2, 0xB);
-    op_text(l, x + 40, y + ch - 300, F_LBL, 0x4, "Bedroom");
+    op_text(l, x + 40, y + ch - 300, F_LBL, 0x4, live_title(0));
     fmt_temp(LV_BED_TEMP, b, sizeof b);
     op_text(l, x + 40, y + ch - 250, F_XL, G_BLACK, b);
     if (live_is_known(LV_BED_HUM)) snprintf(c, sizeof c, "%s%% humidity", live_val(LV_BED_HUM)); else snprintf(c, sizeof c, "Humidity --");
@@ -191,12 +191,12 @@ void build_live_tonight(layer_t *l)
     else if (S.ac_mode) snprintf(c, sizeof c, "%s " DOT " %s %d" DEG, bt, AC_MODES[S.ac_mode], S.sp_x2 / 2);
     else if (live_is_known(LV_BED_HUM)) snprintf(c, sizeof c, "%s " DOT " %s%% humidity", bt, live_val(LV_BED_HUM));
     else snprintf(c, sizeof c, "%s", bt);
-    column(l, 68 + 600, by, colw, "Bedroom", c);
+    column(l, 68 + 600, by, colw, live_title(0), c);
     bool attention; live_home_line(c, sizeof c, &attention);
     if (attention) {                                        /* a black card: something needs you */
         int cw2 = draw_font_w(F_M, c) + 64;
         op_rrect(l, 68 + 1200 - 24, by + 40, cw2 > colw + 48 ? colw + 48 : cw2, 84, 20, G_BLACK);
-        op_text(l, 68 + 1200, by, F_LBL, 0x4, "Home");
+        op_text(l, 68 + 1200, by, F_LBL, 0x4, live_title(1));
         op_text(l, 68 + 1200 + 8, by + 54, lv_fit(c, colw, F_M, F_LBL, F_S), G_WHITE, c);
-    } else column(l, 68 + 1200, by, colw, "Home", c);
+    } else column(l, 68 + 1200, by, colw, live_title(1), c);
 }

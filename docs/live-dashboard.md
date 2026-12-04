@@ -1,12 +1,27 @@
 # The live dashboard: feeding it from Home Assistant
 
-The panel's first dashboard, **Live**, is drawn on the device as an asymmetric bento: a large clock tile, a dark Tonight tile, a tall Outside tile with the rain forecast, and Bedroom, Home and Reminders tiles. Bedroom includes humidity and A/C; Home combines security and washing; Reminders combines bins and the next event. The alarm, sleep timer and sunrise come from the panel itself. The other values read Home Assistant over the same MQTT connection the panel already uses for discovery. No Home Assistant token is needed.
+The panel's first dashboard, **Live**, is drawn on the device as an asymmetric bento: a large clock tile, a dark Tonight tile, a tall Outside tile with the rain forecast, and three smaller tiles that start out as Bedroom, Home and Reminders. The alarm, sleep timer and sunrise come from the panel itself. The other values come from Home Assistant.
+
+## The quick way: an access token
+
+Give the panel Home Assistant's address and a long-lived access token (web app: **Home Assistant**; on a phone, Device › Home Assistant). Then **Live dashboard** has a picker for every row, listing your entities by name with the value each has now. Nothing has to be written in Home Assistant. `src/hapi.c` reads the chosen entities with one `POST /api/template` every 10 seconds.
+
+| Tile | Rows | Notes |
+|---|---|---|
+| Outside | a weather entity | Temperature and conditions from its state; today's high and low and the hourly chance of rain from `weather.get_forecasts`, every 15 minutes. An integration with no hourly `precipitation_probability` leaves the chart empty. |
+| Bedroom (title can be changed) | temperature, humidity | The A/C line is the panel's own A/C. |
+| Home (title can be changed) | four rows, each with your own name | Per row: *needs you unless locked, closed or off*; *needs you when done or finished*; or *only shown*. The tile turns black and names the first row that needs you. Empty rows are skipped. |
+| Reminders (title can be changed) | a value with your own name and a second line; a calendar | The calendar's next event when it starts within 36 hours. |
+
+The names and rules are kept on the panel (`live_name`, `live_kind` and `live_title` commands; flash blob slot 8).
 
 The page has four layouts (**Settings → Home screen → Live layout**, or the web app's Home screen card): the **Bento** above; a **Big clock** with the alarm, the sound and the weather in a line each; **Weather**, with the outside and the bedroom beside a tall hourly rain chart; and **Tonight**, the night as a line from now through the sound stopping, the chorus and sunrise to the alarm. **Live colours** inverts any of them to white on black, always or only at night. A key can be bound to *Next Live layout* to step through them.
 
-To evaluate the layouts with populated tiles, turn on **Settings → Home screen → Demo data** on the panel or **Home screen → Demo data** in the web app. The option persists and substitutes realistic sample values without changing the MQTT configuration; turn it off to return to live values.
+To evaluate the layouts with populated tiles, turn on **Settings → Home screen → Demo data** on the panel or **Home screen → Demo data** in the web app. The option persists and substitutes realistic sample values; turn it off to return to live values.
 
-Each tile has a **source**, set in the web app under Device › Live dashboard. A source can be:
+## Without a token: MQTT
+
+Every value is also a **source** of its own, listed under *Other sources* in the Live dashboard card. A source filled in there wins over the weather entity and the calendar. A source can be:
 
 - **An entity id,** such as `sensor.bedroom_temperature`. The panel reads it through MQTT Statestream at `homeassistant_states/sensor/bedroom_temperature/state`. The Statestream base topic is set in the same card.
 - **Any MQTT topic,** written with a `/`.

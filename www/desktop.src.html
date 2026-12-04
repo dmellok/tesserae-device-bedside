@@ -49,7 +49,7 @@ h2{margin:6px 4px -8px}
 #t-room.on{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
 #t-sound.on,#t-alarms.on{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
 #t-speaker.on{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-#t-display.on,#t-device.on{grid-template-columns:repeat(2,minmax(0,1fr))}
+#t-display.on,#t-device.on,#t-home.on{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media (min-width:1500px){#t-display.on,#t-device.on{grid-template-columns:repeat(3,minmax(0,1fr))}}
 #t-console.on{grid-template-columns:1fr}
 .log{height:calc(100vh - var(--top) - 300px);min-height:300px;max-height:none;font-size:12.5px}
@@ -77,8 +77,9 @@ h2{margin:6px 4px -8px}
     <button data-tab="alarms"><span data-i="alarm"></span>Alarms<kbd>5</kbd></button>
     <button data-tab="display"><span data-i="monitor"></span>Display<kbd>6</kbd></button>
     <button data-tab="buttons"><span data-i="keyboard"></span>Buttons<kbd>7</kbd></button>
-    <button data-tab="device"><span data-i="gear"></span>Device<kbd>8</kbd></button>
-    <button data-tab="console"><span data-i="terminal"></span>Console<kbd>9</kbd></button>
+    <button data-tab="home"><span data-i="plug"></span>Home Assistant<kbd>8</kbd></button>
+    <button data-tab="device"><span data-i="gear"></span>Device<kbd>9</kbd></button>
+    <button data-tab="console"><span data-i="terminal"></span>Console<kbd>0</kbd></button>
   </div></nav>
   <div class="side-foot"><div id="side-foot"></div><a href="/?m=1">Phone layout</a></div>
 </aside>
@@ -166,6 +167,13 @@ h2{margin:6px 4px -8px}
     <h2>Panel</h2>
     <!--@panel-->
   </div>
+</section>
+
+<section class="tab" id="t-home">
+  <div class="col">
+    <h2>Connection</h2>
+    <!--@ha-->
+  </div>
   <div class="col">
     <h2>Live dashboard</h2>
     <!--@live-->
@@ -197,8 +205,6 @@ h2{margin:6px 4px -8px}
   <div class="col">
     <h2>Tesserae</h2>
     <!--@tesserae-->
-    <h2>Home Assistant</h2>
-    <!--@ha-->
   </div>
   <div class="col">
     <h2>Wi-Fi</h2>
@@ -221,7 +227,7 @@ h2{margin:6px 4px -8px}
 </script>
 <script>
 /* ---- the desktop shell's own behaviour: pages, the status strip, the response curve ---- */
-const PAGES={room:'Overview',sound:'Sound',radio:'Radio',speaker:'Speaker',alarms:'Alarms',display:'Display',buttons:'Buttons',device:'Device',console:'Console'};
+const PAGES={room:'Overview',sound:'Sound',radio:'Radio',speaker:'Speaker',alarms:'Alarms',display:'Display',buttons:'Buttons',home:'Home Assistant',device:'Device',console:'Console'};
 tab=function(t){
   if(!PAGES[t])t='room';
   $$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
@@ -231,7 +237,7 @@ tab=function(t){
 };
 addEventListener('keydown',e=>{
   if(e.metaKey||e.ctrlKey||e.altKey||e.target.closest('input,select,textarea'))return;
-  const k=Object.keys(PAGES)[+e.key-1]; if(k){tab(k);e.preventDefault()}
+  const k=/^\d$/.test(e.key)?Object.keys(PAGES)[(+e.key+9)%10]:null; if(k){tab(k);e.preventDefault()}
 });
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(PAGES[h])tab(h)});
 

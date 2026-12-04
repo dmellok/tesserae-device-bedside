@@ -15,6 +15,8 @@
 #include "dnsserver.h"
 #include "store.h"
 #include "radio.h"
+#include "hapi.h"
+#include "net_rest.h"
 
 extern const uint8_t www_index[];
 extern const uint8_t www_index_end[];
@@ -43,6 +45,7 @@ typedef struct {
     uint32_t        apos;           /* stream read position (samples) */
     int             idle;           /* tcp_poll ticks without traffic */
     bool            put;            /* POST /api/file: receiving a chunk into s_put_buf */
+    bool            want_ha;        /* /api/ha/entities: asked of Home Assistant by net_poll() */
     bool            want_file;      /* a chunk is in, or a delete: done by net_poll() (flash) */
     uint32_t        clen, got;      /* body: Content-Length, bytes so far */
     char            fq[160];        /* the request's query */
@@ -282,7 +285,7 @@ static void handle_request(conn_t *c, size_t hdr_end)
         snprintf(s_json, sizeof s_json, "%-10lu", (unsigned long)next); s_json[10] = '\n';
         respond(c, 200, "text/plain; charset=utf-8", s_json, (size_t)h + n, true);
     } else if (!strcmp(path, "/api/cmd")) {
-        char name[24] = "", value[200] = "";
+        char name[24] = "", value[256] = "";
         const char *eq = strchr(query, '=');
         if (eq && (size_t)(eq - query) < sizeof name) {
             memcpy(name, query, (size_t)(eq - query)); name[eq - query] = 0;
@@ -308,6 +311,9 @@ static void handle_request(conn_t *c, size_t hdr_end)
     } else if (!strcmp(path, "/api/soma")) {               /* SomaFM's channels, for the station picker */
         size_t n = radio_soma_json(s_json, sizeof s_json);
         respond(c, 200, "application/json", s_json, n, true);
+    } else if (!strcmp(path, "/api/ha/entities")) {        /* Home Assistant's entities, for the pickers */
+        snprintf(c->fq, sizeof c->fq, "%s", query);
+        c->want_ha = true;
     } else if (!strcmp(path, "/api/file") && !post) {      /* download, straight from flash */
         char name[STORE_NAME_MAX];
         const store_ent_t *e = query_get(query, "name", name, sizeof name) ? store_find(name) : NULL;
@@ -355,7 +361,7 @@ static err_t on_recv(void *arg, struct tcp_pcb *pcb, struct pbuf *p, err_t err)
         c->idle = 0;
         if (c->put) {
             put_take(c, p, 0);
-        } else if (c->body == NULL && !c->want_frame && !c->stream && !c->want_file) {
+        } else if (c->body == NULL && !c->want_frame && !c->stream && !c->want_file && !c->want_ha) {
             size_t room = REQ_MAX - 1 - c->req_len;
             size_t n = p->tot_len < room ? p->tot_len : room;
             pbuf_copy_partial(p, c->req + c->req_len, (u16_t)n, 0);
@@ -590,6 +596,28 @@ void net_poll(void)
                 fc->want_file = false; fc->put = false;
                 if (s_put_owner == fc) s_put_owner = NULL;
                 respond(fc, r < 0 ? 400 : 200, "application/json", res, (size_t)n, true);
+            }
+            cyw43_arch_lwip_end();
+        }
+    }
+
+    /* The entity list: a request to Home Assistant, so here in main context,
+     * and not while the client is in the middle of another (this runs from its
+     * idle hook too). */
+    if (!rest_busy()) {
+        conn_t *hc = NULL; struct tcp_pcb *hpcb = NULL;
+        static char dom[160];
+        cyw43_arch_lwip_begin();
+        for (int i = 0; i < MAX_CONN; i++) if (s_conns[i].pcb && s_conns[i].want_ha) { hc = &s_conns[i]; hpcb = hc->pcb; break; }
+        if (hc && !query_get(hc->fq, "d", dom, sizeof dom)) dom[0] = 0;
+        cyw43_arch_lwip_end();
+        if (hc) {
+            const char *out = ""; size_t len = 0;
+            int code = hapi_entities(dom, &out, &len);
+            cyw43_arch_lwip_begin();
+            if (hc->pcb == hpcb && hc->want_ha) {
+                hc->want_ha = false;
+                respond(hc, code, "text/plain; charset=utf-8", out, len, code != 200);
             }
             cyw43_arch_lwip_end();
         }

@@ -37,11 +37,29 @@ bool        live_on_message(const char *topic, const char *payload, const char *
 /* Main loop: take pending values; returns a mask of the slots that changed. */
 uint32_t    live_service(void);
 
+/* Main loop: a value read some other way (Home Assistant's API, hapi.c);
+ * NULL or "" makes the slot unknown again. */
+void        live_put(int s, const char *v);
+/* src reads like an entity id ("sensor.bedroom_temperature"). */
+bool        live_is_entity(const char *src);
+
 const char *live_value(int s);            /* "" until known */
 bool        live_known(int s);
 uint32_t    live_age_s(int s);            /* since the value last changed */
 /* Bedroom temperature, one sample per 30 min, oldest first; returns count. */
 int         live_history(float *out, int max);
+
+/* What the page calls things, so it fits any house: a name for a slot's row
+ * ("Front door" could be "Side gate"), the three tiles' titles (0 the room,
+ * 1 the watch list, 2 the reminders), and for the four watch-list slots what
+ * counts as needing attention. "" for a name or title puts the default back. */
+enum { LVK_AUTO, LVK_SHUT, LVK_DONE, LVK_SHOW };   /* alert unless locked/closed/off; alert when done; never alert */
+const char *live_label(int s);
+const char *live_title(int i);
+int         live_kind(int s);
+void        live_set_label(int s, const char *t);
+void        live_set_title(int i, const char *t);
+void        live_set_kind(int s, int k);
 
 /* Settings (web app): source for one slot, the Statestream base, location. */
 bool        live_set_source(int s, const char *src);

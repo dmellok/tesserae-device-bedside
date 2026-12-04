@@ -33,7 +33,7 @@
 #define TESSERAE_GAMUT  "gray_16"
 
 #define REST_RX_MAX   6144          /* status line + headers (+ small JSON body) */
-#define REST_REQ_MAX  2048          /* GitHub's signed asset URLs are long */
+#define REST_REQ_MAX  3072          /* GitHub's signed asset URLs are long; so are Home Assistant's templates */
 
 /* ---- in-flight request state (single request at a time) ---- */
 static char            s_req[REST_REQ_MAX];
@@ -131,7 +131,12 @@ static err_t sent_cb(void *arg, struct altcp_pcb *pcb, u16_t len)
  * is never longer than the wire bytes, so the room check is on n). */
 static void sink_put(const uint8_t *d, size_t n)
 {
-    if (s_sink_len + n > s_sink_cap) { s_sink_overflow = true; return; }
+    if (s_sink_len + n > s_sink_cap) {              /* full: keep what fits (the start of a long list is still of use) */
+        s_sink_overflow = true;
+        if (s_chunked) return;
+        n = s_sink_cap - s_sink_len;
+        if (!n) return;
+    }
     if (s_chunked) s_sink_len += chunked_feed(&s_ch, d, n, s_sink + s_sink_len);
     else { memcpy(s_sink + s_sink_len, d, n); s_sink_len += n; }
 }
@@ -298,6 +303,7 @@ static rest_status_t map_status(int http)
  * length, and api.github.com answered the panel at every length. The cause is
  * not known. So: an "X-Pad" header brings the request to the length that works,
  * and a GET that still dies with nothing received is tried at the other three. */
+static int s_busy;                       /* a request is in flight (the idle hook runs the rest of the panel meanwhile) */
 static int s_pad_add;                    /* bytes of padding header to add to this request; 0: none */
 static int s_req_base;                   /* the request's length before any padding */
 static rest_status_t do_request_once(const char *method, const char *url,
@@ -309,7 +315,13 @@ static rest_status_t do_request(const char *method, const char *url,
                                 uint8_t *sink, size_t sink_cap,
                                 const char **body_out, int *http_out, uint32_t timeout_ms)
 {
-    if (strncmp(url, "https://", 8) != 0) { s_pad_add = 0; return do_request_once(method, url, headers, nh, body, sink, sink_cap, body_out, http_out, timeout_ms); }
+    if (strncmp(url, "https://", 8) != 0) {
+        s_pad_add = 0; s_busy++;
+        rest_status_t r = do_request_once(method, url, headers, nh, body, sink, sink_cap, body_out, http_out, timeout_ms);
+        s_busy--;
+        return r;
+    }
+    s_busy++;
     static const int ADD[4] = { 0, 9, 10, 11 };          /* "X-Pad: \r\n" is 9 bytes: 9, 10 and 11 shift the length by 1, 2 and 3 (mod 4) */
     rest_status_t st = REST_NET_ERR;
     int first = -1;
@@ -325,7 +337,20 @@ static rest_status_t do_request(const char *method, const char *url,
         if (!silent || strcmp(method, "GET") != 0) break;
         if (k < 3) printf("rest: no answer at this length; trying another (%d of 3)\n", k + 1);
     }
-    s_pad_add = 0;
+    s_pad_add = 0; s_busy--;
+    return st;
+}
+
+bool rest_busy(void) { return s_busy > 0; }
+
+rest_status_t rest_call(const char *method, const char *url, const char *bearer, const char *body,
+                        uint8_t *sink, size_t sink_cap, size_t *sink_len, const char **body_out, int *http, uint32_t timeout_ms)
+{
+    static char auth[300];
+    const char *hdrs[1] = { auth };
+    if (bearer && bearer[0]) snprintf(auth, sizeof auth, "Authorization: Bearer %s", bearer);
+    rest_status_t st = do_request(method, url, hdrs, bearer && bearer[0] ? 1 : 0, body, sink, sink_cap, body_out, http, timeout_ms);
+    if (sink_len) *sink_len = s_sink_len;
     return st;
 }
 

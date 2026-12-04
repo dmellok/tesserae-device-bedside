@@ -395,7 +395,7 @@ void toggle_flip(const row_def_t *r)
     case T_QUICK_A2: S.quick_a2 = !S.quick_a2; break;
     case T_LARGE:   S.large_text = !S.large_text; break;
     case T_DEMO:    S.live_demo = !S.live_demo; break;
-    case T_POWERMON: S.power_mon = !S.power_mon; if (!S.power_mon) S.on_battery = false; break;
+    case T_POWERMON: S.power_mon = !S.power_mon; S.power_off = !S.power_mon; if (!S.power_mon) S.on_battery = false; break;
     case T_AUTOTIME: S.auto_time = !S.auto_time; if (!S.auto_time) manual_start(); rebuild(); break;
     case T_BIRD:   S.birds ^= (uint16_t)(1u << r->arg);
                    if ((S.birds >> r->arg) & 1) { S.audition_bird = r->arg; S.audition++; }   /* let you hear who you added */

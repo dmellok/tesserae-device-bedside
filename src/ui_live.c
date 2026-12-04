@@ -223,19 +223,46 @@ void live_sound_line(char *b, size_t n)
     else if (S.rain_kind == RS_RADIO) snprintf(b, n, "%.30s%s", radio_station(), stops);
     else snprintf(b, n, "%s %d%s", KINDS[S.rain_kind], S.rain_lvl, stops);
 }
+/* The watch list (the Home tile): four rows, each an entity with a name of its
+ * own and a rule for when it needs you. A door-like row needs you unless it is
+ * locked, closed, off or shut; an appliance-like row when it reads done. */
+static const int WATCH[4] = { LV_FRONT, LV_BACK, LV_GARAGE, LV_WASHER };
+static const char *const W_SHUT[] = { "locked", "closed", "off", "shut", NULL };
+static const char *const W_DONE[] = { "done", "finished", "complete", "completed", "end", NULL };
+static int watch_kind(int s) { int k = live_kind(s); return k ? k : (s == LV_WASHER ? LVK_DONE : LVK_SHUT); }
+static bool watch_alert(int s)
+{
+    if (!live_is_known(s)) return false;
+    int k = watch_kind(s);
+    return k == LVK_SHUT ? !word_in(live_val(s), W_SHUT) : k == LVK_DONE ? word_in(live_val(s), W_DONE) : false;
+}
+/* The first row that needs you (a slot, or -1); how many door-like rows report
+ * and how many of them are shut; the first other row with something to show. */
+static int watch_scan(int *doors, int *shut, int *other)
+{
+    int alert = -1; *doors = *shut = 0; *other = -1;
+    for (int i = 0; i < 4; i++) {
+        int s = WATCH[i];
+        if (!live_is_known(s)) continue;
+        if (watch_alert(s) && alert < 0) alert = s;
+        if (watch_kind(s) == LVK_SHUT) { (*doors)++; if (!watch_alert(s)) (*shut)++; }
+        else if (*other < 0) *other = s;
+    }
+    return alert;
+}
+/* "Front door unlocked", "Washing done". */
+static void watch_text(int s, char *b, size_t n)
+{
+    char c[40]; fmt_word(live_val(s), c, sizeof c); c[0] = (char)tolower((unsigned char)c[0]);
+    snprintf(b, n, "%.20s %.30s", live_label(s), c);
+}
 /* "All clear", "Front door open", "Washing done"; attention set when something needs you. */
 void live_home_line(char *b, size_t n, bool *attention)
 {
-    static const char *const SHUT[] = { "locked", "closed", "off", "shut", NULL };
-    static const char *const DONE[] = { "done", "finished", "complete", "completed", "end", NULL };
-    static const int SL[3] = { LV_FRONT, LV_BACK, LV_GARAGE };
-    static const char *const SN[3] = { "Front door", "Back door", "Garage" };
-    int known = 0; *attention = false;
-    for (int i = 0; i < 3; i++) if (live_is_known(SL[i])) { known++; if (!word_in(live_val(SL[i]), SHUT)) {
-        char c[40]; fmt_word(live_val(SL[i]), c, sizeof c); c[0] = (char)tolower((unsigned char)c[0]);
-        snprintf(b, n, "%s %.20s", SN[i], c); *attention = true; return; } }
-    if (word_in(live_val(LV_WASHER), DONE)) { snprintf(b, n, "Washing done"); *attention = true; return; }
-    if (known || live_is_known(LV_WASHER)) snprintf(b, n, "All clear"); else snprintf(b, n, "No reports yet");
+    int doors, shut, other, alert = watch_scan(&doors, &shut, &other);
+    *attention = alert >= 0;
+    if (alert >= 0) watch_text(alert, b, n);
+    else if (doors || other >= 0) snprintf(b, n, "All clear"); else snprintf(b, n, "No reports yet");
 }
 
 static void build_live_bento(layer_t *l);
@@ -340,7 +367,7 @@ static void build_live_bento(layer_t *l)
     }
 
     op_rrect(l, LV_RIGHT_X, LV_ROW1, LV_SMALL_W, LV_SMALL_H, 36, 0xE);
-    card_title(l, LV_RIGHT_X, LV_ROW1, LV_SMALL_W, ICON_THERMOMETER, "Bedroom", false, tile_age(BED_SL, 2, age, sizeof age));
+    card_title(l, LV_RIGHT_X, LV_ROW1, LV_SMALL_W, ICON_THERMOMETER, live_title(0), false, tile_age(BED_SL, 2, age, sizeof age));
     if (tile_unset(BED_SL, 2)) tile_unset_note(l, LV_RIGHT_X, LV_ROW1, LV_SMALL_W);
     else {
     fmt_temp(LV_BED_TEMP, b, sizeof b);
@@ -352,42 +379,37 @@ static void build_live_bento(layer_t *l)
     op_text(l, LV_RIGHT_X + 32, LV_ROW1 + 264, F_LBL, G_BLACK, c);
     }
 
-    static const char *const SHUT[] = { "locked", "closed", "off", "shut", NULL };
-    static const char *const DONE[] = { "done", "finished", "complete", "completed", "end", NULL };
-    static const int SL[3] = { LV_FRONT, LV_BACK, LV_GARAGE };
-    static const char *const SN[3] = { "Front door", "Back door", "Garage" };
-    int open = -1, known = 0;
-    for (int i = 0; i < 3; i++) if (live_is_known(SL[i])) { known++; if (!word_in(live_val(SL[i]), SHUT) && open < 0) open = i; }
-    bool washing_done = word_in(live_val(LV_WASHER), DONE), dark = open >= 0 || washing_done;
+    int doors, shut, other, alert = watch_scan(&doors, &shut, &other);
+    bool dark = alert >= 0;
     op_rrect(l, LV_HOME_X, LV_ROW1, W - 36 - LV_HOME_X, LV_SMALL_H, 36, dark ? G_BLACK : 0xE);
-    card_title(l, LV_HOME_X, LV_ROW1, W - 36 - LV_HOME_X, dark ? ICON_BELL_RINGING : ICON_HOUSE, "Home", dark, NULL);
+    card_title(l, LV_HOME_X, LV_ROW1, W - 36 - LV_HOME_X, dark ? ICON_BELL_RINGING : ICON_HOUSE, live_title(1), dark, NULL);
     if (tile_unset(HOME_SL, 4)) tile_unset_note(l, LV_HOME_X, LV_ROW1, W - 36 - LV_HOME_X);
     else {
     if (dark) snprintf(b, sizeof b, "Attention");
-    else if (known || live_is_known(LV_WASHER)) snprintf(b, sizeof b, "All clear");
+    else if (doors || other >= 0) snprintf(b, sizeof b, "All clear");
     else snprintf(b, sizeof b, "No reports yet");
     op_text(l, LV_HOME_X + 32, LV_ROW1 + 108, lv_fit(b, LV_SMALL_W - 64, F_L, F_M, F_M), dark ? G_WHITE : G_BLACK, b);
-    if (open >= 0) {
-        fmt_word(live_val(SL[open]), c, sizeof c); c[0] = (char)tolower((unsigned char)c[0]);
-        char detail[64]; snprintf(detail, sizeof detail, "%.20s %.30s", SN[open], c);
+    if (dark) {
+        char detail[64]; watch_text(alert, detail, sizeof detail);
         op_text(l, LV_HOME_X + 32, LV_ROW1 + 214, lv_fit(detail, LV_SMALL_W - 64, F_M, F_LBL, F_LBL), G_WHITE, detail);
     } else {
-        fmt_word(live_val(LV_WASHER), c, sizeof c);
-        op_text(l, LV_HOME_X + 32, LV_ROW1 + 214, lv_fit(c, LV_SMALL_W - 64, F_M, F_LBL, F_LBL), dark ? G_WHITE : G_BLACK, c);
-        if (known) snprintf(c, sizeof c, "%d of 3 doors shut", known); else snprintf(c, sizeof c, "No door reports");
-        op_text(l, LV_HOME_X + 32, LV_ROW1 + 264, F_LBL, dark ? G_WHITE : G_BLACK, c);
+        char detail[64] = "";
+        if (other >= 0) watch_text(other, detail, sizeof detail);
+        op_text(l, LV_HOME_X + 32, LV_ROW1 + 214, lv_fit(detail, LV_SMALL_W - 64, F_M, F_LBL, F_LBL), G_BLACK, detail);
+        if (doors) snprintf(c, sizeof c, "%d of %d shut", shut, doors); else c[0] = 0;
+        op_text(l, LV_HOME_X + 32, LV_ROW1 + 264, F_LBL, G_BLACK, c);
     }
     }
 
     op_rrect(l, LV_RIGHT_X, LV_ROW2, LV_RIGHT_W, LV_REM_H, 36, 0xE);
-    card_title(l, LV_RIGHT_X, LV_ROW2, LV_RIGHT_W, ICON_CALENDAR_BLANK, "Reminders", false, NULL);
+    card_title(l, LV_RIGHT_X, LV_ROW2, LV_RIGHT_W, ICON_CALENDAR_BLANK, live_title(2), false, NULL);
     if (tile_unset(REM_SL, 3)) { tile_unset_note(l, LV_RIGHT_X, LV_ROW2, LV_RIGHT_W); return; }
-    op_text(l, LV_RIGHT_X + 40, LV_ROW2 + 100, F_M, G_BLACK, "Bins");
+    op_text(l, LV_RIGHT_X + 40, LV_ROW2 + 100, F_M, G_BLACK, live_label(LV_BINS));
     fmt_word(live_val(LV_BINS), b, sizeof b);
     op_text(l, LV_RIGHT_X + 40, LV_ROW2 + 158, lv_fit(b, 440, F_L, F_M, F_LBL), G_BLACK, b);
     op_text(l, LV_RIGHT_X + 40, LV_ROW2 + 254, F_LBL, G_BLACK, live_val(LV_BINS_WHEN));
     op_fill(l, 1290, LV_ROW2 + 36, 2, LV_REM_H - 72, 0xA);
-    op_text(l, 1340, LV_ROW2 + 100, F_M, G_BLACK, "Next event");
+    op_text(l, 1340, LV_ROW2 + 100, F_M, G_BLACK, live_label(LV_EVENT));
     const char *event = live_val(LV_EVENT); if (!event[0]) event = "--";
     int eh, em;
     if (sscanf(event, "%d:%d", &eh, &em) == 2 && strlen(event) >= 5) {

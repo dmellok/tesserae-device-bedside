@@ -43,7 +43,7 @@ Setup can be run again at any time: **Settings › Device › Run setup again** 
 - **Orange key:** MENU. Press for the menu, or to go back. Hold it to go home.
 - **Knob:** turn to move, press to choose, hold to go back. On the dashboard, turning it changes the volume.
 - **Grey keys:** on the dashboard they do what you have set them to (sleep sound, lights and A/C to start with). In a menu they are Up, Down and Select. The label on the screen under each key says what it will do right now.
-- **When an alarm rings:** press the knob to stop it. Any key, or a turn of the knob, snoozes.
+- **When an alarm rings:** the orange key, or a press of the knob, stops it. A grey key, or a turn of the knob, snoozes.
 
 The keys can be told apart in the dark by the marks sunk into the caps: one, two and three dots on the grey keys, and a bar on the orange one.
 
@@ -69,37 +69,40 @@ Then, in the panel's setup step (or Device › Home Assistant), enter:
 
 Press **Save and connect**. When it says *connected*, the panel is listed in Home Assistant under Settings › Devices & services › MQTT.
 
-### 2. Link your lights and A/C
+### 2. Give the panel an access token
 
-Lights and A/C on the panel are the panel's own controls. One automation in Home Assistant links each of them to yours, in both directions. The panel writes the automations for you:
+With a token the panel reads and switches Home Assistant's entities itself, and you pick them from a list. This needs the firmware after 0.11.0.
 
-1. Under **Link your lights and A/C**, type the entity id of your light, such as `light.bedroom`. For several lights, make a group in Home Assistant first (Settings › Devices & services › Helpers › Create helper › Group) and use the group's id.
-2. Choose what the lights can do: dim, dim and change from warm to night, or only switch on and off.
-3. Press **Copy the lights automation**.
-4. In Home Assistant go to Settings › Automations & scenes › Create automation › Create new automation. Open the three dots at the top right and choose **Edit in YAML**. Select everything there, paste, and Save.
-5. Do the same for the A/C with its entity id, such as `climate.bedroom`. Tick the fan speed box only if your A/C's fan modes are auto, low, medium and high.
+1. In Home Assistant, open your profile (bottom left) › Security › Long-lived access tokens › **Create token**. Copy it: it is shown once.
+2. In the web app, open **Home Assistant** (on a phone: Device › Home Assistant). Enter Home Assistant's address as a number, such as `http://192.168.1.10:8123`, paste the token, and press **Save and connect**. The card says *connected*.
 
-Entity ids are listed in Home Assistant under Settings › Devices & services › Entities.
+### 3. Choose your lights and A/C
 
-**Try it.** Press **Switch the lights** on the same page: your light should follow within a second or two. Then switch the light in Home Assistant: the line on the page, and the panel, follow about three seconds later.
+On the same card, under **Lights and A/C**:
+
+1. Press **Choose lights** and tick one or more (six at most). Lights are dimmed from the panel; a switch or anything else in the list is turned on and off with them.
+2. Press **Choose the A/C** and pick your climate entity. Tick the fan speed box only if your A/C's fan modes are auto, low, medium and high.
+
+**Try it.** Press **Switch the lights**: your lights follow within a second or two. Switch one in Home Assistant: the panel follows within about ten seconds.
 
 Things to know:
 
-- The entity ids you type are kept in that browser only. If you come back on another device, type them again to get the automations.
-- If you change the light or the A/C for a different one, make a new automation the same way and delete the old one in Home Assistant.
 - When the dawn chorus starts before an alarm, the panel turns its Lights on at 30 %, so your lights come up with the birds.
 - The panel's A/C modes are cool, heat, fan and dry. If the A/C is put into another mode in Home Assistant (auto, for example), the panel keeps showing the last mode it knows until you change it from the panel.
+- If you would sooner not give the panel a token, the card's **Without a token** section writes two automations that do the same over MQTT. Use one way or the other, not both.
 
-### 3. Values for the Live page
+### 4. Choose what the Live page shows
 
-The Live page's tiles (bedroom temperature and humidity, doors, washing, bins) read your Home Assistant entities.
+Open **Live dashboard** (next to the Home Assistant card) and press a row to pick its entity:
 
-1. In the web app, open **Device › Live dashboard** and type an entity id beside each tile you want, such as `sensor.bedroom_temperature`.
-2. Under the list the page shows a block for `configuration.yaml`. Copy it into that file in Home Assistant and restart Home Assistant.
+- **Outside:** a weather entity. It gives the temperature and conditions, and from its forecast today's high and low and the chance of rain by the hour.
+- **Bedroom:** a temperature and a humidity sensor. The tile's title can be changed if the panel lives in another room.
+- **Home:** up to four things to keep an eye on, each with your own name: a lock, a door or window sensor, a garage door, a washing machine. For each, choose whether it needs you unless it is locked, closed or off, needs you when it reads done or finished, or is only shown. The tile turns black and names the first one that needs you. Rows left empty are not shown.
+- **Reminders:** on the left any value with your own name for it (bin night, for example), and on the right a calendar's next event.
 
-The rain chart and the next calendar event need a small automation each. They are written out in [live-dashboard.md](https://github.com/dmellok/tesserae-device-bedside/blob/main/docs/live-dashboard.md).
+The value each row has now is shown beside it, so you can see at once that the right entity is picked.
 
-### 4. Your own automations
+### 5. Your own automations
 
 The panel's device page in Home Assistant has an **Events** entity. It reports when the wake-up window starts (`prewake`), when the alarm rings, is snoozed or is stopped, when thunder rolls, and when mains power drops or returns. Use it as a trigger for anything else you want the house to do.
 

@@ -25,6 +25,8 @@
 #include "audio.h"
 #include "store.h"
 #include "radio.h"
+#include "hapi.h"
+#include "net_rest.h"
 #include "it8951.h"
 #include "sim_lwip.h"
 
@@ -340,7 +342,7 @@ static void handle(conn_t *c)
         snprintf(s_json, sizeof s_json, "%-10lu", (unsigned long)next); s_json[10] = '\n';
         respond(c, 200, "text/plain; charset=utf-8", s_json, (size_t)h + n);
     } else if (!strcmp(path, "/api/cmd")) {
-        char name[24] = "", value[200] = "";
+        char name[24] = "", value[256] = "";
         const char *eq = strchr(query, '=');
         if (eq && (size_t)(eq - query) < sizeof name) { memcpy(name, query, (size_t)(eq - query)); name[eq - query] = 0; url_decode(eq + 1, value, sizeof value); }
         else url_decode(query, name, sizeof name);
@@ -356,6 +358,12 @@ static void handle(conn_t *c)
         audio_listener(+1);
     } else if (!strcmp(path, "/api/files")) { size_t n = store_json(s_json, sizeof s_json); respond(c, 200, "application/json", s_json, n); }
     else if (!strcmp(path, "/api/soma"))   { size_t n = radio_soma_json(s_json, sizeof s_json); respond(c, 200, "application/json", s_json, n); }
+    else if (!strcmp(path, "/api/ha/entities")) {
+        char dom[160] = ""; const char *out = ""; size_t len = 0;
+        query_get(query, "d", dom, sizeof dom);
+        int code = hapi_entities(dom, &out, &len);
+        respond(c, code, "text/plain; charset=utf-8", out, len);
+    }
     else if (!strcmp(path, "/api/file") && !post) {
         char name[STORE_NAME_MAX];
         const store_ent_t *e = query_get(query, "name", name, sizeof name) ? store_find(name) : NULL;

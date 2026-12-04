@@ -394,6 +394,7 @@ static void audio_update(void)
 
     /* The PowerBoost, when battery backup is fitted. */
     if (ls->power_mon && power_tick()) local_power(power_on_battery(), power_percent(), power_low());
+    if (!ls->power_mon && !ls->power_off && power_detect()) local_set("power_mon", "1");
 }
 
 /* The loading lights (inputs.h): the keys animate while something the user
@@ -439,6 +440,7 @@ static void ui_service(void)
     drain_commands();
     audio_update();
     ha_poll();
+    hapi_poll();
     {   /* the live page vs the server's frames: follow the chosen dashboard */
         static int last_live = -1;
         int live = local_live_active() ? 1 : 0;
@@ -577,6 +579,7 @@ int main(void)
     if (have_psram) tesserae_set_scratch(PSRAM_XIP_BASE + 7u * 1024 * 1024 + 512u * 1024, 256u * 1024);   /* frames.json */
     local_init();
     ha_init();
+    hapi_init();
     live_init();
     rest_set_idle_hook(ui_service);
     tesserae_set_buffer_guard(frame_buffer_wait);

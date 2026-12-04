@@ -88,6 +88,7 @@ typedef struct {
      * fitted); and which stored file the Recording sound plays ("" = the
      * first sound file) */
     bool speaker, power_mon;
+    bool power_off;                    /* Battery backup switched off by hand: not to be found again by itself */
     char rec[40];
     /* speaker tuning (spk_dsp.h): level trim and shelves in dB, soften and
      * low-cut as table indexes, how loud moments are held; and the test sound

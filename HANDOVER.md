@@ -1196,6 +1196,12 @@ Released as **v0.11.0** on 4 Dec with the 3 Dec work below (the full-bleed pill,
 the Home Assistant room topics and the web app's automations, the sleep sound
 stopping in the wake-up window, the user guide).
 
+The panel installed it itself from GitHub (from 0.11.0-dev4, `otainstall=0`):
+the first whole update from GitHub to succeed, about 80 s, committed in slot B.
+The card's percentage went back and forth on the way (20, 0, 31, 22 ...). The
+panel's knob light was then switched off (`set=knob_light|0`); its key lights
+were already at 0.
+
 Kayden: "by default all leds are off ... the page animation can stay on (but be
 configured) but make the animation more soothing". Simulator only.
 
@@ -1574,3 +1580,60 @@ still Chime.
 - **Blueprint: the status bar's volume always looked full.** The theme draws a
   thin grey as a black line, so the 8 px grey track was a solid bar under the
   level. `build_status()` gives Blueprint a 2 px line as the track.
+
+## 2026-12-04: Home Assistant by token, an entity picker, tiles you can name
+
+Kayden could not find where the Live page's tiles are set (on the desktop page
+they were under Display, apart from Home Assistant), typing entity ids did
+nothing without `mqtt_statestream` in Home Assistant, and he wanted to pick
+entities and to link more than one light. Not released; the panel still runs
+0.11.0.
+
+- **`src/hapi.c` (new)**: Home Assistant's API with a long-lived access token,
+  through `rest_call()` (new in `net_rest.c`, with `rest_busy()`). One
+  `POST /api/template` every 10 s reads every chosen entity, the lights and the
+  A/C; `weather.get_forecasts` every 15 min gives the high, the low and the
+  hourly rain; service calls carry the panel's Lights (up to six entities:
+  `light.*` dimmed, anything else through `homeassistant.turn_on/off`) and A/C
+  to the room. The room's state comes back at the next poll and is taken onto
+  the panel; nothing is sent at a restart. Settings: command `hapi`, flash blob
+  slot 7. Its buffers are in PSRAM: main RAM is at 89 %.
+- **Entity picker**: `GET /api/ha/entities?d=<domains>` on the panel (answered
+  from `net_poll()`, 503 while the REST client is busy), and a sheet in the web
+  app with search, names, ids and current values; several can be ticked for the
+  lights.
+- **Tiles**: the Bedroom, Home and Reminders titles, the four Home rows, the
+  Reminders value and the event's heading can be renamed, and each Home row has
+  a rule (needs you unless shut, needs you when done, only shown). `live.c`
+  keeps them in blob slot 8; `ui_live.c` draws from `live_title()`,
+  `live_label()` and a `watch_scan()` in place of the fixed three doors and a
+  washer. The layout itself (which tile is where, and its shape) is still
+  fixed.
+- **Web app**: a Home Assistant page on the desktop layout (connection, lights
+  and A/C, Live dashboard together); the Live card grouped by tile; the MQTT
+  automations kept under "Without a token". The desktop Device page was broken
+  by 0.10.0's row of jump chips landing inside its grid: the chips are for the
+  phone page only now.
+- **Checked**: in the simulator against a stand-in for Home Assistant
+  (templates by Jinja2): tiles, forecast, calendar, lights and A/C both ways,
+  a wrong token, Home Assistant going away, under the sanitizers. The three
+  templates were rendered once on Kayden's real Home Assistant (read only) and
+  came back right. **Not done**: a real token on the real panel, so no service
+  call has reached a real light or A/C, and `color_temp_kelvin` outside a
+  light's range is assumed to be clamped by Home Assistant.
+- `docs/handover.pdf` (from `tools/gen_handover_pdf.py`): the speaker grille is
+  the slats low on the plinth's side, and radio is not mentioned. It still
+  describes 0.11.0's Home Assistant setup.
+- **Battery not read after a reset.** *Reset everything* puts Battery backup
+  back to off, setup never asks about it, and with it off the sense lines are
+  not read at all: Kayden saw no battery reading on 4 Dec after a reset (the
+  pins read 4.05 V and USB 0 V all along). The setting has three states now
+  (never set, on, off by hand; `ext_blob_t.power_mon` 0, 1, 2): while it has
+  never been set, `power_detect()` watches the pins and switches it on after
+  15 s of a steady LiPo voltage with USB at about 5 V or 0 V. Built, not run on
+  the panel; on the panel the setting was switched on through the API.
+- **On the panel, 4 Dec**: installed as 0.12.0-dev1 and -dev2 from this Mac.
+  With Kayden's token it connected to his Home Assistant and read the weather
+  entity he picked; he said it works. The address is used as typed (dev1 added
+  `:8123`, and his answers on port 80). Switching real lights and a real A/C
+  from the panel has still not been tried.

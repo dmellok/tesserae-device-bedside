@@ -38,6 +38,7 @@ static uint32_t s_gen = 1;
 
 static void save(void) { config_blob_save(3, LV_MAGIC, &C, sizeof C); s_gen++; }
 
+static void labels_load(void);
 void live_init(void)
 {
     if (!config_blob_load(3, LV_MAGIC, &C, sizeof C)) {
@@ -47,7 +48,41 @@ void live_init(void)
     }
     C.ss_base[sizeof C.ss_base - 1] = 0;
     for (int i = 0; i < LV_COUNT; i++) C.src[i][sizeof C.src[i] - 1] = 0;
+    labels_load();
 }
+
+/* ---- names (flash blob slot 8) ---- */
+#define LB_MAGIC 0x4C424C31u   /* "LBL1" */
+static struct { char name[LV_COUNT][20]; uint8_t kind[LV_COUNT]; char title[3][16]; } B;
+static const char *const LABELS[LV_COUNT] = {
+    "Outside", "Conditions", "High", "Low", "Chance of rain",
+    "Temperature", "Humidity", "Washing",
+    "Front door", "Back door", "Garage",
+    "Bins", "When", "Next event",
+};
+static const char *const TITLES[3] = { "Bedroom", "Home", "Reminders" };
+
+static void labels_load(void)
+{
+    if (!config_blob_load(8, LB_MAGIC, &B, sizeof B)) memset(&B, 0, sizeof B);
+    for (int i = 0; i < LV_COUNT; i++) { B.name[i][sizeof B.name[i] - 1] = 0; if (B.kind[i] > LVK_SHOW) B.kind[i] = 0; }
+    for (int i = 0; i < 3; i++) B.title[i][sizeof B.title[i] - 1] = 0;
+}
+static void label_put(char *dst, size_t cap, const char *t)
+{
+    size_t k = 0;
+    while (*t == ' ') t++;
+    for (; *t && k + 1 < cap; t++) if (*t >= ' ' && *t <= '~' && *t != '"' && *t != '\\' && *t != '<') dst[k++] = *t;   /* the panel's fonts, and safe in the state JSON */
+    while (k && dst[k - 1] == ' ') k--;
+    dst[k] = 0;
+    config_blob_save(8, LB_MAGIC, &B, sizeof B); s_gen++;
+}
+const char *live_label(int s) { return (s < 0 || s >= LV_COUNT) ? "" : B.name[s][0] ? B.name[s] : LABELS[s]; }
+const char *live_title(int i) { return (i < 0 || i > 2) ? "" : B.title[i][0] ? B.title[i] : TITLES[i]; }
+int  live_kind(int s) { return (s >= 0 && s < LV_COUNT) ? B.kind[s] : 0; }
+void live_set_label(int s, const char *t) { if (s >= 0 && s < LV_COUNT) label_put(B.name[s], sizeof B.name[s], t); }
+void live_set_title(int i, const char *t) { if (i >= 0 && i < 3) label_put(B.title[i], sizeof B.title[i], t); }
+void live_set_kind(int s, int k) { if (s >= 0 && s < LV_COUNT && k >= 0 && k <= LVK_SHOW) { B.kind[s] = (uint8_t)k; config_blob_save(8, LB_MAGIC, &B, sizeof B); s_gen++; } }
 
 const char *live_source(int s) { return (s >= 0 && s < LV_COUNT) ? C.src[s] : ""; }
 const char *live_ss_base(void) { return C.ss_base; }
@@ -64,11 +99,13 @@ void live_topic(int s, const char *base, char *out, size_t n)
     else snprintf(out, n, "%s/live/%s", base, KEYS[s]);
 }
 
+void live_put(int s, const char *v);
 bool live_set_source(int s, const char *src)
 {
     if (s < 0 || s >= LV_COUNT) return false;
     while (*src == ' ') src++;
     snprintf(C.src[s], sizeof C.src[s], "%s", src);
+    live_put(s, NULL);                            /* the old source's value is not this one's */
     save();
     return true;
 }
@@ -80,6 +117,7 @@ typedef struct { char v[48]; bool known; uint32_t changed_ms; } val_t;
 static val_t V[LV_COUNT];
 static char           s_pend[LV_COUNT][48];
 static volatile uint32_t s_pend_mask;
+static uint32_t s_put_mask;                       /* slots live_put() changed since the last live_service() */
 
 #define HIST 25                                   /* 12 h at 30 min */
 static float    s_hist[HIST];
@@ -102,7 +140,8 @@ bool live_on_message(const char *topic, const char *payload, const char *base)
 
 uint32_t live_service(void)
 {
-    uint32_t changed = 0, now = to_ms_since_boot(get_absolute_time());
+    uint32_t changed = s_put_mask, now = to_ms_since_boot(get_absolute_time());
+    s_put_mask = 0;
     if (s_pend_mask) {
         uint32_t ints = save_and_disable_interrupts();   /* the lwIP IRQ writes these */
         uint32_t m = s_pend_mask; s_pend_mask = 0;
@@ -125,6 +164,29 @@ uint32_t live_service(void)
         changed |= 1u << LV_BED_TEMP;
     }
     return changed;
+}
+
+bool live_is_entity(const char *src)
+{
+    const char *dot = strchr(src, '.');
+    if (!dot || dot == src || !dot[1] || strchr(src, '/')) return false;
+    for (const char *p = src; *p; p++)
+        if (!((*p >= 'a' && *p <= 'z') || (*p >= '0' && *p <= '9') || *p == '_' || (p == dot))) return false;
+    return true;
+}
+
+void live_put(int s, const char *v)
+{
+    if (s < 0 || s >= LV_COUNT) return;
+    if (!v || !v[0]) {
+        if (V[s].known) { V[s].known = false; V[s].v[0] = 0; s_put_mask |= 1u << s; }
+        return;
+    }
+    char t[sizeof V[s].v]; snprintf(t, sizeof t, "%s", v);
+    if (V[s].known && !strcmp(V[s].v, t)) return;
+    memcpy(V[s].v, t, sizeof t);
+    V[s].known = true; V[s].changed_ms = to_ms_since_boot(get_absolute_time());
+    s_put_mask |= 1u << s;
 }
 
 const char *live_value(int s) { return (s >= 0 && s < LV_COUNT && V[s].known) ? V[s].v : ""; }
@@ -166,13 +228,13 @@ size_t live_json(char *b, size_t cap)
     size_t n = 0;
 #define J(...) do { int k = snprintf(b + n, cap > n ? cap - n : 0, __VA_ARGS__); if (k > 0) n += (size_t)k; } while (0)
     char la[16], lo[16]; live_fmt_dec(la, sizeof la, C.lat, 4); live_fmt_dec(lo, sizeof lo, C.lon, 4);
-    J("{\"ss_base\":\"%s\",\"lat\":%s,\"lon\":%s,\"slots\":[", C.ss_base, la, lo);
+    J("{\"ss_base\":\"%s\",\"lat\":%s,\"lon\":%s,\"titles\":[\"%s\",\"%s\",\"%s\"],\"slots\":[", C.ss_base, la, lo, live_title(0), live_title(1), live_title(2));
     for (int s = 0; s < LV_COUNT; s++) {
         char v[100]; size_t k = 0;
         for (const char *p = live_value(s); *p && k + 2 < sizeof v; p++) { if (*p == '"' || *p == '\\') v[k++] = '\\'; v[k++] = (unsigned char)*p < 0x20 ? ' ' : *p; }
         v[k] = 0;
-        J("%s{\"key\":\"%s\",\"name\":\"%s\",\"src\":\"%s\",\"value\":\"%s\",\"known\":%d,\"age_s\":%lu}", s ? "," : "",
-          KEYS[s], NAMES[s], C.src[s], v, live_known(s), (unsigned long)live_age_s(s));
+        J("%s{\"key\":\"%s\",\"name\":\"%s\",\"label\":\"%s\",\"kind\":%d,\"src\":\"%s\",\"value\":\"%s\",\"known\":%d,\"age_s\":%lu}", s ? "," : "",
+          KEYS[s], NAMES[s], live_label(s), live_kind(s), C.src[s], v, live_known(s), (unsigned long)live_age_s(s));
     }
     J("]}");
 #undef J

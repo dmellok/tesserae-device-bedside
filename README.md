@@ -325,7 +325,23 @@ to connect. A phone that joins it gets the setup page by itself (or open
 `http://192.168.4.1`): pick the WiFi, enter the password and the Tesserae
 server, and the panel restarts onto your network.
 
-## Home Assistant: linking the lights and A/C
+## Home Assistant: a token, and choosing entities
+
+`src/hapi.c` talks to Home Assistant's own API with a long-lived access token
+(web app: **Home Assistant**, or Device > Home Assistant on a phone). With it
+the web app lists Home Assistant's entities in a picker (`GET
+/api/ha/entities?d=light,switch`, which the panel answers by asking Home
+Assistant), the Live page's rows read the entities picked for them, and the
+panel's Lights and A/C switch one or more lights and a climate entity directly
+and follow them (one `POST /api/template` every 10 s; service calls for the
+changes). Settings arrive as command `hapi`, `<field>|<value>` (`url`, `token`,
+`lights`, `ac`, `weather`, `cal`, `ct`, `fan`) and live in flash blob slot 7.
+`docs/live-dashboard.md` has the tiles. MQTT stays as it was: it is what makes
+the panel a device in Home Assistant.
+
+## Home Assistant: linking the lights and A/C over MQTT
+
+This is the way without a token. Use one or the other.
 
 The Lights and A/C entities the panel announces are its own state, not the
 room's. Two automations in Home Assistant link them to a real light and a real
