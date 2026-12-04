@@ -68,6 +68,16 @@ Print it as it lies in the file, big flat face down, no supports, 100% infill. T
 super glue or epoxy on the faces that touch the bracket, the ribs and the plate, and refit the encoder once it has set. If it is tight between the ribs,
 sand its two short ends. Regenerate it with `../fusion/case/encoder_splint.py` (run after `case_mk3.py` in the same script).
 
+## Encoder washers
+
+`encoder-washers.stl` is a row of six spacer washers, 0.4, 0.6, 0.8, 1.0, 1.2 and 1.6 mm thick, marked with one to six notches in the rim. One goes over
+the encoder's threaded bushing before the bushing goes through the bracket, so the whole encoder sits that much further into the case and the shaft and
+knob stick out that much less. Each is 12 mm across with a 7.4 mm hole. Print flat, no supports, 0.2 mm layers.
+
+How thick it can be depends on the knob: the knob's back face must stay more than 0.5 mm off the side of the case, because it moves 0.5 mm when pressed.
+The current knob sits 1 mm off, so under 0.5 mm of washer; a knob printed before 3 December 2026 sits 2 mm off, so under 1.5 mm. Past about 1.6 mm the nut
+runs short of thread, and with the bracket splint fitted the limit is 0.6 mm. Regenerate with `../fusion/case/encoder_washers.py` (plain Python).
+
 ## Case parts
 
 The six case parts, each turned to the way it prints and numbered in the order to print them: black first, then beige.
