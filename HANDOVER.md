@@ -1190,10 +1190,44 @@ properly.
   wires to the header, meter points) and `docs/amp-battery-wiring.html` (the
   header-level diagrams, with a note on what the board changed).
 
+## 2026-12-04: lights off by default, a gentler loading animation
+
+Released as **v0.11.0** on 4 Dec with the 3 Dec work below (the full-bleed pill,
+the Home Assistant room topics and the web app's automations, the sleep sound
+stopping in the wake-up window, the user guide).
+
+Kayden: "by default all leds are off ... the page animation can stay on (but be
+configured) but make the animation more soothing". Simulator only.
+
+- **Defaults**: key lights 0 (`config.c`, was 40) and the knob's ring off
+  (`S.knob_light`, `inputs.c`). Defaults only: a panel with saved settings
+  keeps them (Settings > Keys and knob > Key lights). A pressed key still
+  lights while it is down.
+- **The loading lights** (`throb_frame()` in `inputs.c`) no longer step or
+  cut: each effect is a soft spot or a swell that moves continuously on an
+  eased curve (scanner across and back in 3.2 s, breathe 3.6 s, wave 3 s, chase
+  2.8 s a lap, twinkle a 1.8 s swell on a key every 0.7 s), the whole thing
+  fades in over 0.6 s and out over 0.7 s (`s_gain`), levels are squared on the
+  way to the LED, and rainbow's hue takes 9 s a turn.
+- **Their own brightness**, `S.throb_lvl`: Soft 36, Medium 84, Bright 180 of
+  255 (45% of that at night), no longer tied to the key lights' level. Default
+  Soft. Row "Loading brightness", `set=throb_lvl|0..2`, the web app, and the
+  top four bits of ext blob `rsv1[33]` (+ 1; the effect keeps the low four):
+  `rsv1` has no spare byte left.
+- Measured in the simulator (`/sim/status` `inputs.led` every ~30 ms): a fresh
+  panel has every LED at 0; each effect peaks at its level, moves at most 6 of
+  36 between samples on Soft, and is back at 0 within 0.7 s of ending. Not
+  seen through the glass.
+
 ## 2026-11-26: full bleed, skip next alarm, the ten shakedown items, and why GitHub updates failed
 
 Released as **v0.10.0**, with the dawn chorus switch and the four display fixes
 below. Not installed on the panel at the time of the tag.
+
+Installed on the panel the same afternoon (served from the Mac; slot A,
+committed). On 0.10.0 the fetches from github.com that had failed 9 times of 9
+all worked first time, 5 of 5, at lengths that used to fail, with no retry:
+the padding works. A whole update from GitHub has not been run yet.
 
 Kayden asked for all ten suggestions from the shakedown and a full-bleed mode
 ("just overlay a clock at a configurable corner"). All in the simulator and
@@ -1446,3 +1480,97 @@ checked in the simulator only before the tag.
   93 ms each, so the tick follows the detent by about a tenth of a second on
   the device; not heard on the device yet (the simulator was run without
   sound).
+
+## 2026-12-03: handover: the guide, the gist, and linking Home Assistant's lights and A/C
+
+Kayden's status for the gist's open items: the battery ran about two days from
+full, the final print is done, the keycaps are printed, and the dashboard pass
+for reading from the pillow is validated. The gist was pushed with those, the
+0.10.0 settings in the map, the rear and access cover pictures as built, and a
+third file, `user-guide.md` (the repo's copy is `docs/user-guide.md`; the gist's
+has one more line, the spares box picture). Still unknown in the gist's parts
+table: the key switches' shop and price.
+
+- **The gap**: the panel announced Lights and A/C entities, but nothing linked
+  them to the house's own light and climate entities, and no document said how.
+- **Room topics** (`ha_poll()` in `src/ha.c`): `<base>/room/lights` and
+  `<base>/room/ac`, see the README's "Home Assistant: linking the lights and
+  A/C". Seen in the simulator against a small test broker: nothing at connect,
+  three brightness steps 0.1 s apart sent as one message, a mode, setpoint and
+  fan arriving as three commands sent back as one.
+- **The web app** writes the two automations (`halMount()` and after in
+  `www/app.src.html`): in the Home Assistant card and in setup's Home Assistant
+  step, which also lists what to do in Home Assistant first. A *Try it* row
+  switches the panel's lights or A/C and shows the panel's state. The Live card
+  gives the `mqtt_statestream` block.
+- **Checked**: the generated YAML parses, and its templates give the right
+  calls for 26 cases against a stand-in for Home Assistant (room off, on,
+  unavailable, a bulb that cannot go as warm as asked, a mode the panel does
+  not have). **Not run in a real Home Assistant**: paste both into one before
+  relying on them.
+- **Not released**: this is 0.11.0 once tagged. The guide and the gist say 0.11.0.
+- **The sleep sound stops in the wake-up window with the chorus off too**
+  (`rs_render()` in `src/rainsynth.c`). It used to play on until the alarm when
+  no bird was there to take over; the client's brief asks for the sound to stop
+  when the lights come on, 15 minutes before. It now fades out over the first
+  part of the window either way. Host test
+  `the_sleep_sound_stops_in_the_wake_up_window_without_birds`; not listened to.
+
+## 2026-12-03: full bleed is a pill, not a tab
+
+Kayden did not like the strip and the cards on a Tesserae dashboard and picked,
+from six mock-ups, a small pill in a corner that grows on a key press. In the
+simulator only (over a blank page and the grey test card); not on the panel.
+
+- **At rest** (`build_bleed()` in `src/ui_overlay.c`): a black pill 104 px high,
+  32 px in from the corner `S.bleed_corner`, with the time (60 px, fixed slots,
+  at the pill's outer end) and before it only what applies: the sound's icon
+  while it plays, the next alarm when one is set, a bulb and a snowflake while
+  the lights and the A/C are on, the lost-connection icon. It follows **Shows**
+  now (it used to ignore it) and **At night**. With night mode on it has a
+  light edge, for a dark page.
+- **After a key press** it is 128 px high for three seconds and says what the
+  key did (`confirm()` goes to `pill_flash()` in full bleed, whatever the bit;
+  the night key and skip-alarm go through `confirm()` now too). When a key
+  caused it (`local_key_note()` from `key_run()` in `main.c`), the four keys'
+  labels come up beside it, the pressed one black. In the top right corner
+  they are centred on `KEY_CX`, under the keys. The knob's volume grows the
+  pill without the labels.
+- **A clear layer**: `layer_t.clear` makes `layer_row()` start from what the
+  row already holds, so the dashboard shows around the pill's round ends and
+  under the layer's unused part. The layer's rect is the most the pill ever
+  covers (`BL_W` x `BL_H`), so it never moves.
+- **Repaints** (`mark_ov()`): a minute's tick or a volume step is the changed
+  white words only, DU when the clocks are two-level. Any other change is the
+  old and new footprints together in greys. Equal op counts are not taken as
+  "the same pill": rain icon + alarm has as many ops as a confirmation, and
+  that painted a change of shape in DU (a black box until the next clean
+  refresh).
+- **The default corner is top right** now (was bottom right); a panel that has
+  saved its settings keeps the corner it had. The setting is **Pill corner**
+  (Settings > Home screen, and the web app's Display card).
+- The dashboard should keep that corner clear: about 620 x 140 px at rest with
+  an alarm showing, up to 1008 x 220 for the three seconds after a key.
+
+## 2026-12-03: four gentle alarm sounds
+
+Kayden found the alarm sounds too jarring. Four more, after the old ones so a
+saved choice keeps its meaning (`RS_TONES` is 10): **Singing bowl** (one D4
+strike, two close partials beating, ten seconds apart), **Glow** (C4 G4 C5
+swelling in over 1.8 s), **Lullaby** (four falling felt-mallet notes) and
+**Soft chime** (G5 then D5). Three new voices in `tone_tick()`
+(`src/rainsynth.c`): `TV_BOWL`, `TV_PAD`, `TV_PLUCK`. Home Assistant's select
+lists them (`src/ha.c`); the web app and the menu take the names from the
+firmware. The host test covers them (audible, inside full scale, gone within a
+second). **Not listened to**, on the Mac or the panel: the levels and pitches
+are by the numbers only (rms about half to equal the Chime's). The default is
+still Chime.
+
+- **Glow glitched on the panel** (fine in the host test): it and Singing bowl
+  took their detuned partials from `sinf()` of the note's age, an argument in
+  the thousands of radians. Each such partial has its own phase now
+  (`s_tn_ph2`, `s_tn_ph3`), kept inside one turn. Kayden has not yet said the
+  replay was clean.
+- **Blueprint: the status bar's volume always looked full.** The theme draws a
+  thin grey as a black line, so the 8 px grey track was a solid bar under the
+  level. `build_status()` gives Blueprint a 2 px line as the track.

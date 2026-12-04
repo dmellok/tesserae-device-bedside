@@ -101,12 +101,12 @@ void alarm_skip_toggle(void)
 {
     int i; int64_t rm;
     bool home = s_mode == M_HOME;                          /* a card only on the home page; in the menu the row itself says it */
-    if (alarm_skipping()) { s_skip_min = -10; if (home) toast(ICON_ALARM, "Alarm", "Not skipped"); }
+    if (alarm_skipping()) { s_skip_min = -10; if (home) confirm(ICON_ALARM, "Alarm", "Not skipped", 0); }
     else if (next_ring(&i, &rm)) {
         char hm[8], v[32]; fmt_hm(hm, sizeof hm, s_alarms[i].h * 60 + s_alarms[i].m);
         snprintf(v, sizeof v, "%s, this once", hm);
-        s_skip_min = rm; if (home) toast(ICON_ALARM, "Skipping", v);
-    } else { if (home) toast(ICON_ALARM, "No alarm", "Nothing to skip"); return; }
+        s_skip_min = rm; if (home) confirm(ICON_ALARM, "Skipping", v, 0);
+    } else { if (home) confirm(ICON_ALARM, "No alarm", "Nothing to skip", 0); return; }
     sync_alarm_summary(); state_changed(); rebuild();
     if (s_mode == M_HOME) mark_screen();
 }

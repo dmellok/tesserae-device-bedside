@@ -89,10 +89,12 @@ bool    inputs_night(void);
  * readable from the front.
  *   effect  one of THROB_*; THROB_OFF leaves the keys as they are
  *   colour  THROB_COL_KEYS: each key in its own colour; 1..n: `rgb`;
- *           THROB_COL_RAINBOW: the hue turns as it goes */
+ *           THROB_COL_RAINBOW: the hue turns as it goes
+ *   level   0 soft, 1 medium, 2 bright: its own brightness, whatever the keys' is
+ * Every effect is slow and eased, and fades in and out. */
 enum { THROB_OFF = 0, THROB_SCANNER, THROB_CHASE, THROB_BREATHE, THROB_TWINKLE, THROB_WAVE, THROB_EFFECTS };
 enum { THROB_COL_KEYS = 0, THROB_COL_FIXED, THROB_COL_RAINBOW };
-void inputs_set_throb(int effect, int colour_mode, const uint8_t rgb[3]);
+void inputs_set_throb(int effect, int colour_mode, const uint8_t rgb[3], int level);
 /* Busy or not; the animation starts once busy has lasted THROB_ONSET_MS (a
  * quick repaint does not flicker the keys) and the usual lights come back
  * when it ends. */

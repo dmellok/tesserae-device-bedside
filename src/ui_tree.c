@@ -85,7 +85,7 @@ int node_rows(node_t nd, row_def_t *r)
         break;
     case N_HOMESCR:
         r[n++] = (row_def_t){ C_OVERLAY, K_CHOICE, "Overlay", NULL, 0 };
-        if (S.overlay == 4) r[n++] = (row_def_t){ C_BLEEDCORNER, K_CHOICE, "Clock corner", NULL, 0 };
+        if (S.overlay == 4) r[n++] = (row_def_t){ C_BLEEDCORNER, K_CHOICE, "Pill corner", NULL, 0 };
         r[n++] = (row_def_t){ S_SHOWS, K_SUB, "Shows", NULL, 0 };
         r[n++] = (row_def_t){ C_ATNIGHT, K_CHOICE, "At night", NULL, 0 };
         r[n++] = (row_def_t){ C_LIVE_LAYOUT, K_CHOICE, "Live layout", NULL, 0 };
@@ -128,6 +128,7 @@ int node_rows(node_t nd, row_def_t *r)
         r[n++] = (row_def_t){ T_KNOB, K_TOGGLE, "Knob light", NULL, 0 };
         r[n++] = (row_def_t){ C_THROB, K_CHOICE, "Loading lights", NULL, 0 };
         r[n++] = (row_def_t){ C_THROBCOL, K_CHOICE, "Loading colour", NULL, 0 };
+        r[n++] = (row_def_t){ C_THROBLVL, K_CHOICE, "Loading brightness", NULL, 0 };
         break;
     case N_MENUS:
         r[n++] = (row_def_t){ T_TURNHINTS, K_TOGGLE, "Turn counts", NULL, 0 };
@@ -295,7 +296,8 @@ void row_desc(const row_def_t *r, char *b, size_t n)
     case T_KNOB:      snprintf(b, n, "Lights the ring around the knob"); break;
     case C_THROB:     snprintf(b, n, "The keys move while a page is on its way"); break;
     case C_THROBCOL:  snprintf(b, n, "The colour they move in"); break;
-    case C_BLEEDCORNER: snprintf(b, n, "Where the clock sits on a full-bleed dashboard"); break;
+    case C_THROBLVL:  snprintf(b, n, "How bright they are, whatever the key lights are set to"); break;
+    case C_BLEEDCORNER: snprintf(b, n, "Where the pill sits on a full-bleed dashboard"); break;
     case A_SKIP_ALARM: alarm_skip_desc(b, n); break;
     case T_TURNHINTS: snprintf(b, n, "Beside each row: turns to reach it, + clockwise"); break;
     case T_QUICKMENU: snprintf(b, n, "Steps in black and white, full quality when you stop"); break;
@@ -478,6 +480,7 @@ int choice_opts(item_t id, const char *const **o)
     case C_KEYCOL: case C_MENUCOL: case C_NIGHTCOL: *o = PAL_NAMES; return N_PAL;
     case C_THROB:     *o = THROBS; return THROB_EFFECTS;
     case C_THROBCOL:  *o = THROB_COLS; return N_PAL + 2;
+    case C_THROBLVL:  *o = THROB_LVLS; return 3;
     case C_AUTONIGHT: *o = AUTONIGHT; return 4;
     case C_CLOCK:     *o = CLOCKF; return 2;
     case C_SNOOZE:    *o = SNOOZES; return 4;
@@ -529,6 +532,7 @@ int choice_get(item_t id)
     case C_NIGHTCOL:  return S.night_col;
     case C_THROB:     return S.throb;
     case C_THROBCOL:  return S.throb_col;
+    case C_THROBLVL:  return S.throb_lvl;
     case C_AUTONIGHT: return S.auto_night;
     case C_CLOCK:     return S.clock12 ? 1 : 0;
     case C_SNOOZE:    for (int i = 0; i < 4; i++) if (SNOOZE_V[i] == S.snooze_min) return i; return 1;
@@ -582,6 +586,7 @@ void choice_set(item_t id, int k)
     case C_NIGHTCOL:  S.night_col = k; apply_colours(); break;
     case C_THROB:     S.throb = k; apply_throb(true); break;
     case C_THROBCOL:  S.throb_col = k; apply_throb(true); break;
+    case C_THROBLVL:  S.throb_lvl = k; apply_throb(true); break;
     case C_AUTONIGHT: S.auto_night = k; break;
     case C_CLOCK:     S.clock12 = k == 1; break;
     case C_SNOOZE:    S.snooze_min = SNOOZE_V[k]; break;

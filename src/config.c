@@ -58,7 +58,7 @@ static void defaults(void)
     memset(&s_cfg, 0, sizeof s_cfg);
     s_cfg.poll_s = DEFAULT_POLL_S;
     s_cfg.mirror_h = 0xFF;
-    s_cfg.backlight = 40;
+    s_cfg.backlight = 0;                     /* the key lights are off until asked for; the loading lights have their own level */
     s_cfg.keybar = 1;
     s_cfg.n_alarms = 1;
     s_cfg.alarms[0].h = 6; s_cfg.alarms[0].m = 30; s_cfg.alarms[0].on = 1; s_cfg.alarms[0].days = 0x1F; s_cfg.alarms[0].early = 15;

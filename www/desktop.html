@@ -219,6 +219,14 @@ nav .brand,nav .side-foot{display:none}
 .wiz ol{margin:10px 0 0;padding-left:20px;color:var(--sub);font-size:15px;line-height:1.5}
 .wiz dl{display:grid;grid-template-columns:auto 1fr;gap:10px 16px;margin:0;font-size:16px}
 .wiz dt{color:var(--sub)} .wiz dd{margin:0;text-align:right;font-weight:600}
+.hal h3{font-size:16px;margin:0 0 6px}
+.hal p,.hal ol{font-size:14px;color:var(--sub);line-height:1.45;margin:0 0 10px}
+.hal ol{padding-left:20px}
+.hal .live{font-size:15px;font-weight:600;margin:0 0 10px}
+.hal.sub{margin-top:16px;border-top:1px solid var(--line);padding-top:16px}
+.hal .tick{display:flex;align-items:center;gap:10px;font-size:14px;margin-top:12px}
+.hal .tick input{width:20px;height:20px;flex:none}
+.yaml{margin:10px 0 8px;max-height:200px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;font:11.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre;-webkit-user-select:text;user-select:text}
 
 /* ---- the desktop shell ---- */
 :root{--side:236px;--top:60px}
@@ -509,7 +517,7 @@ h2{margin:6px 4px -8px}
     <div class="card">
     <div class="grid2">
       <label class="fld"><span>Overlay</span><select data-pset="overlay"><option value="0">Strip</option><option value="1">Cards left</option><option value="2">Cards bottom</option><option value="3">Off</option><option value="4">Full bleed</option></select></label>
-      <label class="fld" id="bleed-fld"><span>Full-bleed clock</span><select data-pset="bleed_corner"><option value="0">Top left</option><option value="1">Top right</option><option value="2">Bottom left</option><option value="3">Bottom right</option></select></label>
+      <label class="fld" id="bleed-fld"><span>Full-bleed pill</span><select data-pset="bleed_corner"><option value="0">Top left</option><option value="1">Top right</option><option value="2">Bottom left</option><option value="3">Bottom right</option></select></label>
       <label class="fld"><span>At night</span><select data-pset="at_night"><option value="0">Same</option><option value="1">Clock only</option><option value="2">Clock and alarm</option></select></label>
       <label class="fld"><span>Theme</span><select data-pset="theme"><option value="0">Standard</option><option value="1">System 7</option><option value="2">Terminal</option><option value="3">Blueprint</option><option value="4">Instrument</option></select></label>
       <label class="fld"><span>Clock updates</span><select data-pset="clock_du"><option value="0">Full quality</option><option value="1">Two-level at night</option><option value="2">Two-level always</option></select></label>
@@ -528,6 +536,7 @@ h2{margin:6px 4px -8px}
       <label class="fld"><span>Menu key colour</span><select data-pset="menu_col"></select></label>
       <label class="fld"><span>Loading lights</span><select data-pset="throb"><option value="0">Off</option><option value="1">Scanner</option><option value="2">Chase</option><option value="3">Breathe</option><option value="4">Twinkle</option><option value="5">Wave</option></select></label>
       <label class="fld"><span>Loading colour</span><select data-pset="throb_col"></select></label>
+      <label class="fld"><span>Loading brightness</span><select data-pset="throb_lvl"><option value="0">Soft</option><option value="1">Medium</option><option value="2">Bright</option></select></label>
       <label class="fld"><span>Keys at night</span><select data-pset="night_keys"><option value="0">Dim</option><option value="1">Off</option></select></label>
       <label class="fld"><span>Auto night</span><select data-pset="auto_night"><option value="0">Off</option><option value="1">21:00 to 07:00</option><option value="2">22:00 to 07:00</option><option value="3">23:00 to 07:00</option></select></label>
       <label class="fld"><span>Clock</span><select data-pset="clock12"><option value="0">24-hour</option><option value="1">12-hour</option></select></label>
@@ -574,6 +583,7 @@ h2{margin:6px 4px -8px}
       <label class="fld"><span>Location (lat, lon) for sunrise</span><input id="lv-loc" inputmode="decimal" autocapitalize="off" spellcheck="false"></label>
     </div>
     <div id="lv-slots"></div>
+    <div class="hal" id="lv-ss"></div>
   </div>
   </div>
 </section>
@@ -651,7 +661,7 @@ h2{margin:6px 4px -8px}
     <div class="ttl"><div class="ic" data-i="house"></div><div class="t" id="ha-state">MQTT<small id="ha-err"></small></div>
       <label class="sw"><input type="checkbox" id="ha-on"><span></span></label></div>
     <form id="f-ha">
-      <div class="inl"><label class="fld" style="flex:3"><span>Broker</span><input name="host" placeholder="homeassistant.local" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <div class="inl"><label class="fld" style="flex:3"><span>Broker</span><input name="host" placeholder="192.168.1.10" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
         <label class="fld" style="flex:1"><span>Port</span><input name="port" inputmode="numeric" placeholder="1883"></label></div>
       <div class="grid2">
         <label class="fld"><span>Username</span><input name="user" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
@@ -666,6 +676,7 @@ h2{margin:6px 4px -8px}
       <button class="btn pri w" style="margin-top:14px">Save and connect</button>
     </form>
     <div class="hint" style="text-align:left;margin-top:10px">With the MQTT integration in Home Assistant, the panel appears as one device with every control here: sleep sounds, rain and thunder, the dawn chorus, alarms, lights and A/C, night mode, the dashboard, and an Events entity for automations.</div>
+    <div class="hal sub" id="ha-link"></div>
   </div>
   </div>
   <div class="col">
@@ -1024,12 +1035,146 @@ function haSave(on){const f=$('#f-ha');touch('ha',6000);
   cmd('mqtt='+enc(v));f.pass.value='';toast(on?'Connecting to the broker…':'Home Assistant off')}
 $('#f-ha').onsubmit=e=>{e.preventDefault();$('#ha-on').checked=true;haSave(true)};
 $('#ha-on').onchange=e=>haSave(e.target.checked);
-function renderHA(){const m=st.mqtt;if(!m)return;
+function renderHA(){const m=st.mqtt;if(!m)return;halLive();
   $('#ha-state').firstChild.textContent='MQTT · '+m.state+(m.state==='announcing'?` ${m.announced}/${m.entities}`:'');
   $('#ha-err').textContent=m.error||(m.host?`${m.user||'anonymous'} @ ${m.host}:${m.port}`:'Set the broker to connect');
   const f=$('#f-ha');
   if(!held('ha')&&!f.contains(document.activeElement)){$('#ha-on').checked=!!m.enabled;f.host.value=m.host;f.port.value=m.port;f.user.value=m.user;f.prefix.value=m.prefix;f.base.value=m.base;
     f.pass.placeholder=m.has_pass?'unchanged':'none'}}
+/* ---- Home Assistant: automations that link the panel's Lights and A/C to the house's own entities.
+   The panel sends a change on <base>/room/lights and <base>/room/ac, and takes the room's state on <base>/set/...;
+   the entity ids typed here are kept in this browser only. ---- */
+const halGet=k=>{try{return localStorage.getItem('hal_'+k)||''}catch(e){return''}};
+const halPut=(k,v)=>{try{localStorage.setItem('hal_'+k,v)}catch(e){}};
+const halOk=v=>/^[a-z_]+\.[a-z0-9_]+$/.test(v);
+async function copyText(t){
+  try{await navigator.clipboard.writeText(t);return true}catch(e){}
+  const a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.cssText='position:fixed;top:0;left:0;opacity:0';
+  document.body.appendChild(a);a.select();a.setSelectionRange(0,t.length);let ok=false;try{ok=document.execCommand('copy')}catch(e){}a.remove();return ok}
+const halIf=(cond,then,ind)=>`${ind}- if:\n${ind}    - condition: template\n${ind}      value_template: "{{ ${cond} }}"\n${ind}  then:\n${then}`;
+const halCall=(action,e,data,ind)=>`${ind}- action: ${action}\n${ind}  continue_on_error: true\n${ind}  target:\n${ind}    entity_id: ${e}\n`+(data?`${ind}  data:\n`+data.map(d=>`${ind}    ${d}\n`).join(''):'');
+const halPub=(topic,payload,ind)=>`${ind}- action: mqtt.publish\n${ind}  data:\n${ind}    topic: ${topic}\n${ind}    payload: "{{ ${payload} }}"\n`;
+const halHead=(what,e,base,ok)=>`alias: "Bedside panel: ${what}"
+description: Keeps ${e} and the ${what==='lights'?'Lights':'A/C'} on the bedside panel in step, both ways.
+mode: queued
+max: 10
+triggers:
+  - trigger: mqtt
+    topic: ${base}/room/${what==='lights'?'lights':'ac'}
+    id: panel
+  - trigger: state
+    entity_id: ${e}
+    for:
+      seconds: 2
+    id: room
+  - trigger: mqtt
+    topic: ${base}/status
+    payload: online
+    id: online
+conditions:
+  - condition: template
+    value_template: "{{ ${ok} }}"
+`;
+function halLightsYaml(e,kind,base){
+  const light=e.startsWith('light.')&&kind!=='sw', ct=light&&kind==='ct', I='      ', J='          ';
+  let y=halHead('lights',e,base,`states('${e}') in ['on', 'off']`)+`actions:
+  - if:
+      - condition: trigger
+        id: panel
+    then:
+      - variables:
+          want_on: "{{ trigger.payload_json.on | int(0) }}"
+`;
+  if(light)y+=`          want_pct: "{{ trigger.payload_json.bright | int(50) }}"
+          now_pct: "{{ ((state_attr('${e}', 'brightness') or 0) / 2.55) | round(0) }}"
+`;
+  if(ct)y+=`          want_k: "{{ [[2200 if trigger.payload_json.colour | int(0) == 1 else 2700, state_attr('${e}', 'min_color_temp_kelvin') or 2000] | max, state_attr('${e}', 'max_color_temp_kelvin') or 6500] | min }}"
+`;
+  y+=halIf(`want_on == 0 and is_state('${e}', 'on')`,halCall(light?'light.turn_off':'homeassistant.turn_off',e,null,J),I);
+  if(light){
+    y+=halIf(`want_on == 1 and (is_state('${e}', 'off') or (now_pct - want_pct) | abs > 3)`,
+      halCall('light.turn_on',e,['brightness_pct: "{{ want_pct }}"'].concat(ct?['color_temp_kelvin: "{{ want_k }}"']:[]),J),I);
+    if(ct)y+=halIf(`want_on == 1 and is_state('${e}', 'on') and state_attr('${e}', 'color_temp_kelvin') is not none and (state_attr('${e}', 'color_temp_kelvin') - want_k) | abs > 150`,
+      halCall('light.turn_on',e,['color_temp_kelvin: "{{ want_k }}"'],J),I);
+  }else y+=halIf(`want_on == 1 and is_state('${e}', 'off')`,halCall('homeassistant.turn_on',e,null,J),I);
+  y+=`    else:\n`;
+  if(light){
+    y+=halIf(`is_state('${e}', 'on') and state_attr('${e}', 'brightness') is not none`,
+      halPub(`${base}/set/bright`,`[5, ((state_attr('${e}', 'brightness') / 2.55 / 5) | round(0) * 5) | int] | max`,J)
+      +`        else:\n`+halPub(`${base}/set/lights_on`,`1 if is_state('${e}', 'on') else 0`,J),I);
+  }else y+=halPub(`${base}/set/lights_on`,`1 if is_state('${e}', 'on') else 0`,I);
+  return y}
+function halAcYaml(e,fan,base){
+  const I='      ', J='          ';
+  let y=halHead('A/C',e,base,`states('${e}') not in ['unavailable', 'unknown']`)+`variables:
+  modes: ['off', 'heat', 'fan_only', 'cool', 'dry']
+  fans: ['auto', 'low', 'medium', 'high']
+actions:
+  - if:
+      - condition: trigger
+        id: panel
+    then:
+      - variables:
+          want_mode: "{{ modes[trigger.payload_json.mode | int(0)] }}"
+          want_temp: "{{ trigger.payload_json.sp | float(0) }}"
+          want_fan: "{{ fans[trigger.payload_json.fan | int(0)] }}"
+`;
+  y+=halIf(`not is_state('${e}', want_mode)`,halCall('climate.set_hvac_mode',e,['hvac_mode: "{{ want_mode }}"'],J),I);
+  y+=halIf(`want_mode in ['heat', 'cool'] and want_temp > 0 and ((state_attr('${e}', 'temperature') or 0) | float(0) - want_temp) | abs >= 0.5`,
+    halCall('climate.set_temperature',e,['temperature: "{{ want_temp }}"'],J),I);
+  if(fan)y+=halIf(`want_mode != 'off' and state_attr('${e}', 'fan_mode') != want_fan`,halCall('climate.set_fan_mode',e,['fan_mode: "{{ want_fan }}"'],J),I);
+  y+=`    else:\n`;
+  y+=halIf(`states('${e}') in modes`,halPub(`${base}/set/ac_mode`,`modes.index(states('${e}'))`,J),I);
+  y+=halIf(`states('${e}') in ['heat', 'cool', 'dry'] and (state_attr('${e}', 'temperature') or 0) | float(0) >= 16 and (state_attr('${e}', 'temperature') or 0) | float(0) <= 30`,
+    halPub(`${base}/set/setpoint`,`state_attr('${e}', 'temperature') | float | round(1)`,J),I);
+  if(fan)y+=halIf(`states('${e}') in modes and state_attr('${e}', 'fan_mode') in fans`,halPub(`${base}/set/fan`,`fans.index(state_attr('${e}', 'fan_mode'))`,J),I);
+  return y}
+const HAL_YAML={};
+function halMount(el){
+  el.innerHTML=`<h3>Link your lights and A/C</h3>
+    <p>Lights and A/C on the panel are the panel's own controls. One automation in Home Assistant links each to yours, both ways: the panel switches the room, and the panel shows what the room is doing. Type the entity id, copy its automation, and paste it into Home Assistant.</p>
+    <label class="fld"><span>Your light, or a group of lights</span><input data-hal="light" placeholder="light.bedroom" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <label class="fld"><span>These lights</span><select data-hal="kind"><option value="dim">Dim</option><option value="ct">Dim, and change from warm to night</option><option value="sw">Only switch on and off</option></select></label>
+    <div data-hal-out="light"></div>
+    <label class="fld"><span>Your A/C</span><input data-hal="ac" placeholder="climate.bedroom" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <label class="tick"><input type="checkbox" data-hal="fan"><span>Link the fan speed too. Only if your A/C's fan modes are auto, low, medium and high.</span></label>
+    <div data-hal-out="ac"></div>
+    <div class="lbl">Where the entity ids are</div>
+    <p>In Home Assistant, Settings › Devices &amp; services › Entities. Search for the light or the A/C and open it: the entity id is under the cog. For several lights, make a group first (Settings › Devices &amp; services › Helpers › Create helper › Group) and use the group's id.</p>
+    <div class="lbl">To paste an automation into Home Assistant</div>
+    <ol><li>Settings › Automations &amp; scenes › Create automation › Create new automation.</li><li>The three dots at the top right › Edit in YAML.</li><li>Select everything there, paste, and press Save.</li></ol>
+    <div class="lbl">Try it</div>
+    <div class="live" data-hal-live></div>
+    <div class="grid2"><button class="btn" type="button" data-hal-try="lights">Switch the lights</button><button class="btn" type="button" data-hal-try="ac">Switch the A/C</button></div>
+    <p style="margin-top:10px">Press one: the room should follow within a second or two. Then switch the light or the A/C in Home Assistant: the line above follows about three seconds later.</p>`;
+  el.querySelectorAll('[data-hal]').forEach(i=>{
+    const k=i.dataset.hal;
+    if(i.type==='checkbox')i.checked=halGet(k)==='1';else if(halGet(k))i.value=halGet(k);
+    const on=()=>{halPut(k,i.type==='checkbox'?(i.checked?'1':''):i.value.trim().toLowerCase());halRender(i)};
+    i.oninput=on;i.onchange=on});
+  el.onclick=async e=>{
+    const c=e.target.closest('[data-hal-copy]'),t=e.target.closest('[data-hal-try]');
+    if(c)toast(await copyText(HAL_YAML[c.dataset.halCopy]||'')?'Copied':'Select the text and copy it');
+    if(t&&ui){if(t.dataset.halTry==='lights')set('lights_on',ui.lights.on?0:1);else set('ac_mode',ui.ac.mode?0:(lastMode||3))}};
+  halRender()}
+function halRender(from){
+  const base=(st&&st.mqtt&&st.mqtt.base)||'bedside', L=halGet('light'), A=halGet('ac'), kind=halGet('kind')||'dim';
+  HAL_YAML.light=halOk(L)?halLightsYaml(L,kind,base):''; HAL_YAML.ac=halOk(A)?halAcYaml(A,halGet('fan')==='1',base):'';
+  $$('.hal').forEach(el=>{
+    el.querySelectorAll('[data-hal]').forEach(i=>{if(i===from||i===document.activeElement)return;const v=halGet(i.dataset.hal);if(i.type==='checkbox')i.checked=v==='1';else if(i.tagName==='SELECT')i.value=v||'dim';else i.value=v});
+    const ks=el.querySelector('[data-hal="kind"]');if(ks)ks.closest('label').hidden=!!L&&!L.startsWith('light.');
+    [['light',L,'lights','light.bedroom'],['ac',A,'A/C','climate.bedroom']].forEach(([k,v,name,eg])=>{
+      const o=el.querySelector(`[data-hal-out="${k}"]`);if(!o)return;
+      o.innerHTML=HAL_YAML[k]?`<pre class="yaml"></pre><button class="btn w" type="button" data-hal-copy="${k}">${svg('check')}Copy the ${name} automation</button>`
+        :`<div class="hint" style="text-align:left;margin-top:8px">${v?`That doesn't look like an entity id. It should read like ${eg}.`:`Type the entity id to get the ${name} automation.`}</div>`;
+      if(HAL_YAML[k])o.firstChild.textContent=HAL_YAML[k]})})}
+function halLive(){
+  if(!ui)return;
+  const m=st.mqtt||{}, base=m.base||'bedside';
+  if(base!==halLive.base){halLive.base=base;halRender()}
+  const t=`Panel: lights ${ui.lights.on?'on, '+ui.lights.bright+' %':'off'} · A/C ${ui.ac.mode?['','heat','fan','cool','dry'][ui.ac.mode]+(ui.ac.mode===2?'':', '+ui.ac.sp+' °C'):'off'}`+(m.state==='connected'?'':' · the broker is not connected');
+  $$('[data-hal-live]').forEach(e=>{if(e.textContent!==t)e.textContent=t})}
+halMount($('#ha-link'));
 /* ---- software: releases on GitHub, installed over the air ---- */
 let swSig='';
 function vcmp(a,b){const x=a.split('.').map(n=>parseInt(n)||0),y=b.split('.').map(n=>parseInt(n)||0);for(let i=0;i<3;i++)if(x[i]!==y[i])return x[i]<y[i]?-1:1;return 0}
@@ -1277,7 +1422,7 @@ function renderHome(p){
     $$('[data-show]').forEach(c=>c.onchange=()=>{touch('show',4000);let m=0;$$('[data-show]').forEach(x=>{if(x.checked)m|=1<<+x.dataset.show});showMask=m;set('show',m)})}
   const v=p.vp||[0,0,1872,1404], none=!(p.show&31)||+p.overlay===3;
   const bleed=+p.overlay===4; const bf=$('#bleed-fld'); if(bf)bf.style.display=bleed?'':'none';
-  $('#vp').textContent=bleed?'Full bleed: the dashboard gets the whole panel, 1872 × 1404, with only the clock over one corner.':none?'No overlay: the dashboard gets the whole panel, 1872 × 1404.':`Tesserae is told the dashboard is ${v[2]} × ${v[3]} at x ${v[0]}, y ${v[1]}, and renders frames at that size.`;
+  $('#vp').textContent=bleed?'Full bleed: the dashboard gets the whole panel, 1872 × 1404, with only a small pill over one corner: the time, the next alarm, and what a key just did.':none?'No overlay: the dashboard gets the whole panel, 1872 × 1404.':`Tesserae is told the dashboard is ${v[2]} × ${v[3]} at x ${v[0]}, y ${v[1]}, and renders frames at that size.`;
   renderKeymap();
 }
 
@@ -1319,6 +1464,10 @@ function renderPanelSettings(){
   box.innerHTML=lv.slots.map(s=>`<label class="fld"><span>${s.name} · <i data-v="${s.key}" style="font-style:normal;color:var(--ink)">${s.known?s.value.replace(/</g,'&lt;'):'no value yet'}</i></span>
     <input data-lv="${s.key}" value="${s.src.replace(/"/g,'&quot;')}" placeholder="bedside/live/${s.key}" autocapitalize="off" spellcheck="false"></label>`).join('');
   box.querySelectorAll('[data-lv]').forEach(i=>i.onchange=()=>{cmd('live_src='+enc(i.dataset.lv+'|'+i.value.trim()));toast('Saved');lvSig=''});
+  const ents=[...new Set(lv.slots.map(s=>s.src.trim()).filter(halOk))], ss=$('#lv-ss');
+  HAL_YAML.ss=ents.length?`mqtt_statestream:\n  base_topic: ${lv.ss_base||'homeassistant_states'}\n  include:\n    entities:\n`+ents.map(e=>`      - ${e}\n`).join(''):'';
+  ss.innerHTML=ents.length?`<div class="lbl">For the entity ids above, in Home Assistant</div><p>Add this to configuration.yaml and restart Home Assistant, so it sends those entities to the panel. If the file already has mqtt_statestream, add the entities to its list.</p><pre class="yaml"></pre><button class="btn w" type="button" id="lv-ss-copy">${svg('check')}Copy for configuration.yaml</button>`:'';
+  if(ents.length){ss.querySelector('pre').textContent=HAL_YAML.ss;$('#lv-ss-copy').onclick=async()=>toast(await copyText(HAL_YAML.ss)?'Copied':'Select the text and copy it')}
 }
 
 function renderDevice(){
@@ -1363,7 +1512,7 @@ function wzSendAlarm(a){touch('wzal',3000);cmd('set='+enc(`alarm|0,${a.h},${a.m}
 function wzBuild(w){
   const b=$('#wz-body'),p=ui.panel||{};
   if(w===0){b.innerHTML=`<div class="card"><div class="lbl" style="margin-top:0">Five short steps</div><ol style="margin-top:0">
-      <li>Pair with Tesserae, which draws the dashboards</li><li>Time zone, 12 or 24 hours, weather location</li><li>Night mode</li><li>Your first alarm</li><li>Home Assistant (optional)</li></ol></div>
+      <li>Pair with Tesserae, which draws the dashboards</li><li>Time zone, 12 or 24 hours, weather location</li><li>Night mode</li><li>Your first alarm</li><li>Home Assistant (optional): the broker, then your lights and A/C</li></ol></div>
       <div class="hint" style="text-align:left">The panel shows the same step. Use its knob or this page: either moves both on.</div>`}
   if(w===1){b.innerHTML=`<div class="card"><div class="state" id="wz-ts"></div><div class="hint" style="text-align:left;margin:0" id="wz-tsh"></div></div>
       <div class="card"><form id="wz-srv"><label class="fld" style="margin-top:0"><span>Tesserae server</span><input name="server" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="http://192.168.1.50:8765"></label>
@@ -1403,13 +1552,20 @@ function wzBuild(w){
     b.querySelectorAll('[data-m]').forEach(x=>x.onclick=()=>{A.days=+x.dataset.m;paint();wzSendAlarm(A)});
     $('#wz-ae').onchange=e=>{A.early=+e.target.value;wzSendAlarm(A)}}
   if(w===5){const m=st.mqtt||{};
-    b.innerHTML=`<div class="card"><div class="state" id="wz-ha"></div><div class="hint" style="text-align:left;margin:0" id="wz-hah"></div>
+    b.innerHTML=`<div class="card hal"><h3>In Home Assistant first</h3><ol style="margin-bottom:0">
+      <li>Settings › Add-ons › Add-on store: install <b>Mosquitto broker</b> and start it.</li>
+      <li>Settings › People › Users › Add user: a user for the panel, such as <b>bedside</b>. Its name and password go below.</li>
+      <li>Settings › Devices &amp; services: MQTT shows as discovered. Press Add, then Submit.</li>
+      <li>The broker's address is Home Assistant's own IP address: Settings › System › Network.</li></ol></div>
+      <div class="card"><div class="state" id="wz-ha"></div><div class="hint" style="text-align:left;margin:0" id="wz-hah"></div>
       <form id="wz-haf"><div class="inl"><label class="fld" style="flex:3"><span>MQTT broker</span><input name="host" placeholder="192.168.1.10" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
       <label class="fld" style="flex:1"><span>Port</span><input name="port" inputmode="numeric" placeholder="1883"></label></div>
       <div class="grid2"><label class="fld"><span>Username</span><input name="user" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
       <label class="fld"><span>Password</span><input name="pass" type="password" autocomplete="new-password"></label></div>
       <button class="btn w" style="margin-top:14px">Save and connect</button></form></div>
-      <div class="hint" style="text-align:left">The broker's IP address: the panel can't resolve .local names. Needs the MQTT integration in Home Assistant (with the Mosquitto add-on, use a Home Assistant user). The panel then appears there as one device.</div>`;
+      <div class="hint" style="text-align:left">The broker's IP address: the panel can't resolve .local names. Once it connects, the panel appears in Home Assistant as one device, under Settings › Devices &amp; services › MQTT.</div>
+      <div class="card hal" id="wz-link" hidden></div>`;
+    halMount($('#wz-link'));
     const f=$('#wz-haf');f.host.value=m.host||'';f.port.value=m.port||'';f.user.value=m.user||'';f.pass.placeholder=m.has_pass?'unchanged':'';
     f.onsubmit=e=>{e.preventDefault();if(!f.host.value.trim()){toast('Enter the broker');return}touch('ha',6000);
       cmd('mqtt='+enc([1,f.host.value.trim(),f.port.value.trim()||'1883',f.user.value.trim(),m.prefix||'',m.base||'',f.pass.value||'*'].join('|')));f.pass.value='';toast('Connecting to the broker…')}}
@@ -1424,7 +1580,8 @@ function wzLive(w){
   if(w===3){if(!held('pset_auto_night'))set1('#wz-an',+p.auto_night);if(!held('pset_night_keys'))set1('#wz-nk',+p.night_keys)}
   if(w===4&&!held('wzal')){const a=wzAlarm(),has=!!$('#wz-at');if(!!a!==has){wzShown=null;return renderWizard()}}
   if(w===5){const m=st.mqtt||{};
-    $('#wz-ha').textContent=!m.enabled||!m.host?'Not set up':m.error?'Not connected':m.state;$('#wz-hah').textContent=m.error||(m.host?`${m.user||'anonymous'} @ ${m.host}:${m.port}`:'Optional: Continue skips it.')}
+    $('#wz-ha').textContent=!m.enabled||!m.host?'Not set up':m.error?'Not connected':m.state;$('#wz-hah').textContent=m.error||(m.host?`${m.user||'anonymous'} @ ${m.host}:${m.port}`:'Optional: Continue skips it.');
+    const wl=$('#wz-link');if(wl)wl.hidden=!m.host;halLive()}
   if(w===6){const t=st.tesserae,a=(ui.alarms||[]).find(x=>x.on),m=st.mqtt||{};
     $('#wz-sum').innerHTML=`<dt>Dashboard</dt><dd>${t.frames>0&&t.paired?'Showing':t.paired?'None bound':'Not paired'}</dd>
       <dt>Alarm</dt><dd>${a?String(a.h).padStart(2,'0')+':'+String(a.m).padStart(2,'0')+' · '+escH(a.dt):'Off'}</dd>

@@ -289,6 +289,24 @@ static void alarm_sounds_ring_and_stop(void)
     CHECK(soft > 100 && rms(out + SR, SR * 2) > soft * 1.8);   /* louder as the ring builds */
 }
 
+static void the_sleep_sound_stops_in_the_wake_up_window_without_birds(void)
+{
+    /* With the dawn chorus off there are no birds to hand over to, and the
+     * sleep sound still fades out as the window goes on: quiet before the alarm. */
+    rs_init(31);
+    rs_params_t p = { .on = true, .volume = 8, .fade = 1.0f, RS_DEFAULTS, .birds = 0, .chorus = 0.0f };
+    render(&p, out, SR * 4);
+    double before = rms(out + SR * 2, SR * 2);
+    CHECK(before > 100);                                         /* rain, before the window */
+    p.chorus = 0.3f;
+    render(&p, out, SR * 6);
+    double part = rms(out + SR * 4, SR * 2);
+    CHECK(part < before * 0.75 && part > before * 0.2);          /* part of the way down */
+    p.chorus = 0.7f;
+    render(&p, out, SR * 6);
+    CHECK(rms(out + SR * 4, SR * 2) < 5);                        /* gone well before the alarm */
+}
+
 /* ---- the radio kind: the engine pulls the decoded stream and treats it like any other bed ---- */
 static int pull_calls;
 static int fake_pull(int16_t *dst, int n)
@@ -333,6 +351,7 @@ int main(void)
     RUN(softness_takes_the_edge_off_the_birds);
     RUN(the_test_sound_plays_with_the_sleep_sound_off);
     RUN(alarm_sounds_ring_and_stop);
+    RUN(the_sleep_sound_stops_in_the_wake_up_window_without_birds);
     RUN(the_radio_plays_what_it_is_handed);
     return test_summary("sound");
 }

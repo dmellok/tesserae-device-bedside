@@ -7,7 +7,7 @@
 
 void layer_reset(layer_t *l, int x, int y, int w, int h, uint8_t bg)
 {
-    l->n = 0; l->x = x; l->y = y; l->w = w; l->h = h; l->bg = bg; l->on = true;
+    l->n = 0; l->x = x; l->y = y; l->w = w; l->h = h; l->bg = bg; l->on = true; l->clear = false;
     l->inv = term() && S.phase != PHASE_RINGING;   /* the alarm's screen is dark as drawn */
     if (inst() && bg == G_WHITE) l->bg = G_GROUND;
 }
@@ -105,7 +105,12 @@ static void layer_row(const layer_t *l, int y, uint8_t *line, uint8_t row[IT8951
     if (wx0 < l->x) wx0 = l->x;
     if (wx1 > l->x + l->w) wx1 = l->x + l->w;
     if (wx1 <= wx0) return;
-    memset(line + wx0, l->bg, (size_t)(wx1 - wx0));
+    if (l->clear) {                                      /* what the row already holds (the dashboard), so only the ops cover it */
+        for (int x = wx0; x < wx1; x++) {
+            uint8_t g = (x & 1) ? (uint8_t)(row[x >> 1] & 0x0F) : (uint8_t)(row[x >> 1] >> 4);
+            line[x] = l->inv ? (uint8_t)(15 - g) : g;    /* turned back as the row leaves */
+        }
+    } else memset(line + wx0, l->bg, (size_t)(wx1 - wx0));
     for (int i = 0; i < l->n; i++) {
         const op_t *o = &l->ops[i];
         if (o->kind == OP_FILL || o->kind == OP_FRAME || o->kind == OP_TEXT || o->kind == OP_RRECT || o->kind == OP_DASH || o->kind == OP_PAT) {
@@ -247,7 +252,7 @@ void layer_invert(layer_t *l)
 
 void layer_copy(layer_t *d, const layer_t *s)
 {
-    d->n = s->n; d->x = s->x; d->y = s->y; d->w = s->w; d->h = s->h; d->bg = s->bg; d->on = s->on; d->inv = s->inv;
+    d->n = s->n; d->x = s->x; d->y = s->y; d->w = s->w; d->h = s->h; d->bg = s->bg; d->on = s->on; d->inv = s->inv; d->clear = s->clear;
     memcpy(d->ops, s->ops, sizeof(op_t) * (size_t)s->n);
 }
 

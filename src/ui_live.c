@@ -51,7 +51,8 @@ void build_status(layer_t *l, bool inv)
     int x = MARGIN;
     op_text(l, x, cy - F_I->line_h / 2, F_I, fg, S.vol ? ICON_SPEAKER_HIGH : ICON_SPEAKER_SLASH);
     x += draw_font_w(F_I, ICON_SPEAKER_HIGH) + 16;
-    op_rrect(l, x, cy - 4, 220, 8, 4, track);
+    if (blue() && !inv) op_fill(l, x, cy - 1, 220, 2, G_BLACK);   /* Blueprint draws a thin grey as a black line: the track would be a full bar, so a fine line for it and the bar on that */
+    else op_rrect(l, x, cy - 4, 220, 8, 4, track);
     if (S.vol) op_rrect(l, x, cy - 4, 220 * S.vol / 10 < 8 ? 8 : 220 * S.vol / 10, 8, 4, fg);
     x += 220 + 16;
     snprintf(b, sizeof b, "%d", S.vol);

@@ -146,8 +146,11 @@ server, its frame coming back, the glass changing page or repainting whole)
 the keys animate, so a screen that has not changed yet is not taken for a
 frozen one. Settings > Keys and knob > Key lights > Loading lights picks the
 effect (Scanner, Chase, Breathe, Twinkle, Wave, or Off) and Loading colour the
-colour (the keys' own, one of the palette, or Rainbow); both are in the web app
-under Lights and clock, and choosing one plays it for a few seconds. The
+colour (the keys' own, one of the palette, or Rainbow), and Loading brightness
+how bright (Soft, Medium or Bright, whatever the key lights are set to); all are
+in the web app under Lights and clock, and choosing one plays it for a few
+seconds. The effects are slow and fade in and out. Out of the box the key lights
+and the knob's ring are off, so the loading lights are the only light there is. The
 minute's clock, background polls and clean-up refreshes leave the keys alone.
 
 Settings > Speaker > Knob click (off by default) ticks quietly from the speaker
@@ -321,6 +324,31 @@ setup**, the panel opens its own network, **Bedside-setup-xxxx**, and shows how
 to connect. A phone that joins it gets the setup page by itself (or open
 `http://192.168.4.1`): pick the WiFi, enter the password and the Tesserae
 server, and the panel restarts onto your network.
+
+## Home Assistant: linking the lights and A/C
+
+The Lights and A/C entities the panel announces are its own state, not the
+room's. Two automations in Home Assistant link them to a real light and a real
+climate entity, both ways, and the web app writes them: **Device > Home
+Assistant > Link your lights and A/C** (also the last part of first-run setup's
+Home Assistant step). Type the entity ids, copy each automation, paste it into
+Home Assistant's YAML editor. `docs/user-guide.md` has the steps as the client
+reads them.
+
+- **Panel to room**: the panel publishes `<base>/room/lights`
+  (`{"on":1,"bright":50,"colour":0}`) and `<base>/room/ac`
+  (`{"mode":3,"sp":22.0,"fan":0}`) when one changes (`ha_poll()` in
+  `src/ha.c`). Not retained, sent once the change has stood for 0.4 s, and
+  never for the values the panel has when it connects, so a restart does not
+  switch the room. `<base>/state` cannot be used for this: it is republished
+  for any change, and would undo a change made in the room.
+- **Room to panel**: the automation publishes to `<base>/set/bright`,
+  `lights_on`, `ac_mode`, `setpoint` and `fan` once the entity has been still
+  for 2 s, and when the panel comes online (`<base>/status`).
+- The generators are `halLightsYaml()` and `halAcYaml()` in `www/app.src.html`.
+  The entity ids are kept in the browser (`localStorage`), not on the panel.
+- The Live card lists a `mqtt_statestream` block for the entity ids typed into
+  its tiles.
 
 ## Picking a dashboard
 

@@ -51,7 +51,7 @@ static inline uint32_t now_ms(void) { return to_ms_since_boot(get_absolute_time(
  * at night. The knob's ring follows the keys, or stays dark. */
 static void lights_update(bool force);
 static uint8_t s_col_key[3] = { 255, 200, 150 }, s_col_menu[3] = { 255, 110, 10 }, s_col_night[3] = { 255, 0, 0 };
-static bool    s_knob_light = true;
+static bool    s_knob_light = false;
 
 void inputs_set_colours(const uint8_t key[3], const uint8_t menu[3], const uint8_t night[3], bool knob)
 {
@@ -93,52 +93,79 @@ static void hue_rgb(uint32_t h, uint8_t out[3])
     }
 }
 
-/* 0..1 and back over `period` ms */
-static float tri(uint32_t t, uint32_t period)
+/* 0..1 and back over `period` ms, eased at both ends (no corner at the top or the bottom) */
+static float ease(float x) { return x * x * (3.0f - 2.0f * x); }
+static float swell(uint32_t t, uint32_t period)
 {
     float x = (float)(t % period) / (float)period;
-    return x < 0.5f ? x * 2.0f : 2.0f - x * 2.0f;
+    return ease(x < 0.5f ? x * 2.0f : 2.0f - x * 2.0f);
+}
+/* how lit a key is by a soft spot at `pos` (in keys): 1 under it, 0 from `reach` keys away */
+static float spot(float d, float reach)
+{
+    if (d < 0) d = -d;
+    return d >= reach ? 0.0f : ease(1.0f - d / reach);
 }
 
-static void throb_frame(uint32_t now)
+/* The effects are slow and continuous: nothing steps from key to key or cuts
+ * in or out. Each is a soft spot or a swell whose place or level moves
+ * smoothly, the whole thing comes up over THROB_IN_MS and goes down over
+ * THROB_OUT_MS, and a key's level is squared on the way to the LED so it
+ * looks even to the eye. */
+#define THROB_IN_MS  600.0f
+#define THROB_OUT_MS 700.0f
+static float    s_gain;                   /* the whole animation's level, 0..1: its fade in and out */
+static uint32_t s_tw_t0[4];               /* twinkle: when each key's swell began (0: resting) */
+static const uint8_t THROB_PEAK[3] = { 36, 84, 180 };   /* soft, medium, bright (of 255) */
+static int      s_throb_lvl;
+
+static void throb_frame(uint32_t now, bool rising)
 {
     uint32_t t = now - s_throb_t0, dt = now - s_throb_frame_ms;
     s_throb_frame_ms = now;
     if (dt > 200) dt = 200;
-    /* a moving head leaves a tail: every key fades, the head's is relit */
-    float fade = 1.0f - (float)dt / (s_throb_fx == THROB_TWINKLE ? 420.0f : 230.0f);
-    if (fade < 0) fade = 0;
-    int head = -1;
-    switch (s_throb_fx) {
-    case THROB_SCANNER: { int p = (int)(t / 130u) % 6; head = p < 4 ? p : 6 - p; break; }      /* 0 1 2 3 2 1 */
-    case THROB_CHASE:   head = (int)(t / 150u) % 4; break;
-    case THROB_TWINKLE: if ((int)(t / 170u) != s_head) {
-                            s_head = (int)(t / 170u);
-                            s_rand = s_rand * 1664525u + 1013904223u;
-                            s_glow[(s_rand >> 24) & 3] = 1.0f;
-                        }
-                        break;
-    default: break;
+    s_gain += (rising ? (float)dt / THROB_IN_MS : -(float)dt / THROB_OUT_MS);
+    if (s_gain > 1) s_gain = 1;
+    if (s_gain < 0) s_gain = 0;
+    if (s_throb_fx == THROB_TWINKLE && (int)(t / 700u) != s_head) {      /* one more key begins to swell, now and then */
+        s_head = (int)(t / 700u);
+        s_rand = s_rand * 1664525u + 1013904223u;
+        int k = (int)((s_rand >> 24) & 3);
+        if (!s_tw_t0[k]) s_tw_t0[k] = now | 1u;
     }
     for (int i = 0; i < 4; i++) {
-        if (s_throb_fx == THROB_BREATHE)   { float v = tri(t, 1500); s_glow[i] = 0.06f + 0.94f * v * v; }
-        else if (s_throb_fx == THROB_WAVE) { float v = tri(t + (uint32_t)(3 - i) * 260u, 1040); s_glow[i] = 0.04f + 0.96f * v * v; }
-        else { s_glow[i] *= fade; if (i == head) s_glow[i] = 1.0f; }
+        float g = 0;
+        switch (s_throb_fx) {
+        case THROB_SCANNER: g = spot((float)i - 3.0f * swell(t, 3200), 1.7f); break;                /* a glow that drifts across and back */
+        case THROB_CHASE:   { float d = (float)i - (float)(t % 2800u) / 700.0f;                      /* ...or round and round */
+                              if (d < -2) d += 4;
+                              if (d > 2) d -= 4;
+                              g = spot(d, 1.7f); break; }
+        case THROB_BREATHE: g = 0.04f + 0.96f * swell(t, 3600); break;                               /* all four, like slow breathing */
+        case THROB_WAVE:    g = 0.05f + 0.95f * swell(t + (uint32_t)(3 - i) * 520u, 3000); break;    /* a swell that passes along the row */
+        case THROB_TWINKLE: if (s_tw_t0[i]) { uint32_t a = now - s_tw_t0[i];
+                                              if (a >= 1800u) s_tw_t0[i] = 0; else g = swell(a, 1800); }
+                            break;
+        default: break;
+        }
+        s_glow[i] = g * s_gain;
     }
     if (!s_keys) return;
-    /* Brighter than the keys at rest, so it reads through the panel; lower at night. */
-    uint32_t peak = (uint32_t)s_level * 2u + 70u;
-    if (peak > 255) peak = 255;
-    if (s_night) peak = peak * 35u / 100u;
+    uint32_t peak = THROB_PEAK[s_throb_lvl];
+    if (s_night) peak = peak * 45u / 100u;
     uint8_t px[12];
     for (int i = 0; i < 4; i++) {
         uint8_t c[3];
         if ((s_key_state >> i) & 1) { key_colour(i, true, px + i * 3); continue; }          /* a held key stays lit */
-        if (s_throb_cm == THROB_COL_RAINBOW)    hue_rgb(t * 1536u / 2600u + (uint32_t)i * 190u, c);
+        if (s_throb_cm == THROB_COL_RAINBOW)    hue_rgb(t * 1536u / 9000u + (uint32_t)i * 110u, c);   /* the hue drifts, slowly */
         else if (s_throb_cm == THROB_COL_FIXED) memcpy(c, s_throb_rgb, 3);
         else                                    memcpy(c, i == 3 ? s_col_menu : s_col_key, 3);
-        uint32_t lvl = (uint32_t)(s_glow[i] * (float)peak);
-        for (int k = 0; k < 3; k++) px[i * 3 + k] = (uint8_t)(c[k] * lvl / 255u);
+        float v = s_glow[i] * s_glow[i] * (float)peak;
+        for (int k = 0; k < 3; k++) {
+            uint32_t q = (uint32_t)((float)c[k] * v / 255.0f + 0.5f);
+            if (!q && c[k] && v >= 0.35f) q = 1;                 /* the last step down is not a jump to black in one colour */
+            px[i * 3 + k] = (uint8_t)(q > 255 ? 255 : q);
+        }
     }
     seesaw_neopixel_set(NEOKEY_ADDR, px, 4);
     s_lights_ms = now;                    /* the 2 s resend of the plain lights waits */
@@ -150,23 +177,22 @@ void inputs_throb_tick(void)
     bool preview = s_preview_until && (int32_t)(s_preview_until - now) > 0;
     if (!preview) s_preview_until = 0;
     bool want = s_throb_fx != THROB_OFF && (preview || (s_busy && now - s_busy_t0 >= THROB_ONSET_MS));
-    if (!want) {
-        if (s_throb_on) { s_throb_on = false; lights_update(true); }
-        return;
-    }
+    if (!want && !s_throb_on) return;
     if (!s_throb_on) {
-        s_throb_on = true; s_throb_t0 = s_throb_frame_ms = now; s_head = -1;
-        memset(s_glow, 0, sizeof s_glow);
+        s_throb_on = true; s_throb_t0 = s_throb_frame_ms = now; s_head = -1; s_gain = 0;
+        memset(s_glow, 0, sizeof s_glow); memset(s_tw_t0, 0, sizeof s_tw_t0);
     } else if (now - s_throb_frame_ms < THROB_FRAME_MS) return;
-    throb_frame(now);
+    throb_frame(now, want);
+    if (!want && s_gain <= 0) { s_throb_on = false; lights_update(true); }      /* faded right out: the keys' own lights again */
 }
 
-void inputs_set_throb(int effect, int colour_mode, const uint8_t rgb[3])
+void inputs_set_throb(int effect, int colour_mode, const uint8_t rgb[3], int level)
 {
     s_throb_fx = (effect >= 0 && effect < THROB_EFFECTS) ? effect : THROB_OFF;
     s_throb_cm = colour_mode;
+    s_throb_lvl = level < 0 ? 0 : level > 2 ? 2 : level;
     if (rgb) memcpy(s_throb_rgb, rgb, 3);
-    if (s_throb_on) { s_throb_on = false; lights_update(true); }      /* a new effect starts from its beginning */
+    if (s_throb_on) { s_throb_on = false; s_gain = 0; lights_update(true); }      /* a new effect starts from its beginning */
 }
 void inputs_set_busy(bool busy)
 {

@@ -248,10 +248,11 @@ static float  s_level_s = 3.0f, s_patter = 0.6f, s_wash = 0.55f, s_tone = 0.5f, 
  * Synthesised, so there is nothing to store: a voice (how a note sounds) and a
  * score (when each note starts, how long it lasts, its pitch). Each voice
  * keeps one envelope per note: beeps are gated, bells and marimba decay. */
-const char *const RS_TONE_NAMES[RS_TONES] = { "Chorus only", "Beep", "Digital", "Chime", "Marimba", "Rising" };
+const char *const RS_TONE_NAMES[RS_TONES] = { "Chorus only", "Beep", "Digital", "Chime", "Marimba", "Rising",
+                                              "Singing bowl", "Glow", "Lullaby", "Soft chime" };   /* the gentle ones, added last: saved choices keep their meaning */
 typedef struct { float t, dur, hz; } tn_note_t;
 typedef struct { int voice; float period; int n; const tn_note_t *notes; } tn_pattern_t;
-enum { TV_BEEP, TV_BELL, TV_MARIMBA, TV_SOFT };
+enum { TV_BEEP, TV_BELL, TV_MARIMBA, TV_SOFT, TV_BOWL, TV_PAD, TV_PLUCK };
 #define TN_MAX 8
 static const tn_note_t N_BEEP[]    = { {0, 0.12f, 1000}, {0.25f, 0.12f, 1000}, {0.5f, 0.12f, 1000}, {0.75f, 0.12f, 1000} };
 static const tn_note_t N_DIGITAL[] = { {0, 0.06f, 2200}, {0.1f, 0.06f, 2200}, {0.2f, 0.06f, 2200}, {0.5f, 0.06f, 2200}, {0.6f, 0.06f, 2200}, {0.7f, 0.06f, 2200} };
@@ -259,12 +260,20 @@ static const tn_note_t N_CHIME[]   = { {0, 1.8f, 523.25f}, {0.45f, 1.8f, 659.25f
 static const tn_note_t N_MARIMBA[] = { {0, 0.5f, 392.0f}, {0.22f, 0.5f, 523.25f}, {0.44f, 0.5f, 659.25f}, {0.66f, 0.9f, 783.99f},
                                        {1.4f, 0.5f, 659.25f}, {1.62f, 0.9f, 523.25f} };                                           /* G4 C5 E5 G5, E5 C5 */
 static const tn_note_t N_RISING[]  = { {0, 0.5f, 329.63f}, {0.4f, 0.5f, 392.0f}, {0.8f, 0.5f, 493.88f}, {1.2f, 0.5f, 587.33f}, {1.6f, 1.2f, 659.25f} };   /* E4 G4 B4 D5 E5 */
+/* The gentle ones: nothing with an edge. Long notes, slow attacks, low in the
+ * speaker's range, and silence between the phrases. */
+static const tn_note_t N_BOWL[]    = { {0, 8.5f, 293.66f} };                                                                      /* D4, struck once and left to ring */
+static const tn_note_t N_GLOW[]    = { {0, 6.0f, 261.63f}, {0.7f, 5.6f, 392.0f}, {1.4f, 5.2f, 523.25f} };                         /* C4 G4 C5, swelling in one after another */
+static const tn_note_t N_LULLABY[] = { {0, 1.8f, 659.25f}, {0.9f, 1.8f, 523.25f}, {1.8f, 1.8f, 392.0f}, {2.7f, 3.2f, 440.0f} };   /* E5 C5 G4 A4, falling */
+static const tn_note_t N_SOFTCH[]  = { {0, 4.0f, 783.99f}, {2.4f, 4.2f, 587.33f} };                                               /* G5, then D5 */
 static const tn_pattern_t TONES[RS_TONES] = {
     { TV_SOFT, 1.0f, 0, NULL },
     { TV_BEEP, 2.0f, 4, N_BEEP }, { TV_BEEP, 1.6f, 6, N_DIGITAL }, { TV_BELL, 4.0f, 3, N_CHIME },
     { TV_MARIMBA, 3.2f, 6, N_MARIMBA }, { TV_SOFT, 3.6f, 5, N_RISING },
+    { TV_BOWL, 10.0f, 1, N_BOWL }, { TV_PAD, 9.0f, 3, N_GLOW }, { TV_PLUCK, 7.5f, 4, N_LULLABY }, { TV_PLUCK, 8.0f, 2, N_SOFTCH },
 };
 static float g_tone, s_tn_t, s_tn_ph[TN_MAX], s_tn_amp[TN_MAX];
+static float s_tn_ph2[TN_MAX], s_tn_ph3[TN_MAX];     /* a second and third partial that are not whole multiples (the bowl, the swell): their own phases, each kept inside one turn */
 static bool  s_tn_on[TN_MAX];
 
 /* The next sample of the pattern; dec_bell / dec_mar: the per-sample decay of those voices. */
@@ -275,7 +284,7 @@ static float tone_tick(const tn_pattern_t *tp, float dec_bell, float dec_mar)
         const tn_note_t *nt = &tp->notes[k];
         float age = s_tn_t - nt->t;
         if (age < 0 || age >= nt->dur) { s_tn_on[k] = false; continue; }
-        if (!s_tn_on[k]) { s_tn_on[k] = true; s_tn_ph[k] = 0; s_tn_amp[k] = 1.0f; }
+        if (!s_tn_on[k]) { s_tn_on[k] = true; s_tn_ph[k] = s_tn_ph2[k] = s_tn_ph3[k] = 0; s_tn_amp[k] = 1.0f; }
         s_tn_ph[k] += nt->hz / SR; if (s_tn_ph[k] >= 1.0f) s_tn_ph[k] -= 1.0f;
         float ph = 6.2831853f * s_tn_ph[k], v;
         switch (tp->voice) {
@@ -290,6 +299,20 @@ static float tone_tick(const tn_pattern_t *tp, float dec_bell, float dec_mar)
             s_tn_amp[k] *= dec_mar;
             v = (sinf(ph) + 0.4f * sinf(4.0f * ph) * s_tn_amp[k] * s_tn_amp[k]) * 0.7f * s_tn_amp[k] * (age < 0.002f ? age / 0.002f : 1.0f);
             break;
+        case TV_BOWL: {                                             /* a singing bowl: a soft strike, two close partials beating slowly, seconds of ring */
+            s_tn_amp[k] *= 1.0f - 0.42f / SR;
+            float in = age < 0.08f ? age / 0.08f : 1.0f, out = nt->dur - age < 0.4f ? (nt->dur - age) / 0.4f : 1.0f;
+            s_tn_ph2[k] += nt->hz * 1.004f / SR; if (s_tn_ph2[k] >= 1.0f) s_tn_ph2[k] -= 1.0f;
+            s_tn_ph3[k] += nt->hz * 2.71f / SR;  if (s_tn_ph3[k] >= 1.0f) s_tn_ph3[k] -= 1.0f;
+            v = (sinf(ph) + 0.7f * sinf(6.2831853f * s_tn_ph2[k]) + 0.3f * sinf(6.2831853f * s_tn_ph3[k]) * s_tn_amp[k] * s_tn_amp[k]) * 0.3f * s_tn_amp[k] * in * out; break; }
+        case TV_PAD: {                                              /* a swell: nearly two seconds in, two and a half out, two voices a hair apart */
+            float in = age < 1.8f ? age / 1.8f : 1.0f, rel = nt->dur - age, out = rel < 2.5f ? rel / 2.5f : 1.0f, env = in * in * (3.0f - 2.0f * in) * out * out;
+            s_tn_ph2[k] += nt->hz * 1.003f / SR; if (s_tn_ph2[k] >= 1.0f) s_tn_ph2[k] -= 1.0f;
+            v = (sinf(ph) + 0.6f * sinf(6.2831853f * s_tn_ph2[k]) + 0.1f * sinf(2.0f * ph)) * 0.14f * env; break; }
+        case TV_PLUCK: {                                            /* a felt mallet: no tap, a slow fall */
+            s_tn_amp[k] *= 1.0f - 1.5f / SR;
+            float in = age < 0.015f ? age / 0.015f : 1.0f, out = nt->dur - age < 0.25f ? (nt->dur - age) / 0.25f : 1.0f;
+            v = (sinf(ph) + 0.12f * sinf(2.0f * ph) * s_tn_amp[k]) * 0.4f * s_tn_amp[k] * in * out; break; }
         default: {                                                  /* a soft tone: 40 ms in, 120 ms out */
             float rel = nt->dur - 0.12f, env = age < 0.04f ? age / 0.04f : age > rel ? (nt->dur - age) / 0.12f : 1.0f;
             v = (sinf(ph) + 0.2f * sinf(2.0f * ph)) * 0.45f * env; break; }
@@ -338,9 +361,11 @@ void rs_render(const rs_params_t *p, int16_t *out, int n)
     const float glide = 1.0f / (SR * 1.2f);     /* ~1.2 s fades */
     const float blk = (float)n / SR;            /* this block, in seconds */
     int   kind  = p->kind;
-    /* the dawn chorus: the sleep sound fades out under it as it builds */
+    /* The wake-up window: the sleep sound fades out as it goes on, under the dawn
+     * chorus or, with the chorus off or no bird chosen, into quiet (the brief:
+     * the sound stops when the lights come on, before the alarm). */
     float chorus = clamp01(p->chorus);
-    float under = p->birds ? 1.0f - clamp01(chorus * 1.6f) : 1.0f;   /* no birds to hand over to: the sound plays on until the alarm */
+    float under = 1.0f - clamp01(chorus * 1.6f);
     float tr = (p->on && kind == RS_RAIN)  ? under : 0.0f;
     /* rain also stands in for a recording that isn't there (below) */
     float to = (p->on && kind == RS_OCEAN) ? under : 0.0f;

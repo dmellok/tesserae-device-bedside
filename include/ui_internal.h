@@ -152,6 +152,15 @@ enum { WIN_PLAIN, WIN_ACTIVE, WIN_DARK };           /* s7_window: no stripes; st
 #define OV_BOTTOM_H  324
 #define OV_PAD       34
 #define CARD_GREY    0xD
+/* full bleed: the pill's inset from its corner, the most it covers, its height at rest and after a key press, and a key's label */
+#define BL_INSET     32
+#define BL_W         1008
+#define BL_H         (BL_PILL_UP + 16 + BL_KEY_H)
+#define BL_PILL_H    104
+#define BL_PILL_UP   128
+#define BL_KEY_W     160
+#define BL_KEY_H     76
+#define BL_KEY_PITCH 168
 
 /* quick menus and the chorus preview */
 #define SETTLE_MS 450u
@@ -184,6 +193,7 @@ typedef struct {
     uint8_t bg;
     bool on;
     bool inv;                        /* painted white on black (the Terminal theme): every grey to its opposite as the row leaves */
+    bool clear;                      /* no ground of its own: the dashboard shows wherever no op draws (the full-bleed pill) */
 } layer_t;
 typedef struct { const bfont_t *s, *lbl, *m, *ml, *l, *xl, *num, *clock, *huge, *i, *im, *ir, *ixl; } ui_fonts_t;
 typedef struct { const char *name; uint8_t rgb[3]; } pal_t;
@@ -211,7 +221,7 @@ typedef enum {
     C_KEY_PRESS, C_KEY_HOLD, C_KNOB_HOLD, I_MENUKEY,
     T_AUTOTIME, C_TZ, V_TIME, V_DATE, C_REFRESHMODE, C_WFTEMP, C_CLEANMIN, A_WIFISETUP,
     S_SOFTWARE, I_FWVER, A_OTACHECK, T_AUTOUPD, A_RELEASE,
-    T_SPEAKER, T_POWERMON, T_TURNHINTS, T_QUICKMENU, T_SETTLEFULL, T_STOPCLEAN, T_KNOBCLICK, T_CHORUS_ON, C_BLEEDCORNER, A_SKIP_ALARM, C_THROB, C_THROBCOL,
+    T_SPEAKER, T_POWERMON, T_TURNHINTS, T_QUICKMENU, T_SETTLEFULL, T_STOPCLEAN, T_KNOBCLICK, T_CHORUS_ON, C_BLEEDCORNER, A_SKIP_ALARM, C_THROB, C_THROBCOL, C_THROBLVL,
     /* the speaker tuning page and the birds' softness */
     V_BIRD_SOFT, S_SPEAKER, V_SPK_GAIN, C_SPK_PRESET, V_SPK_EQ, C_SPK_SOFT, C_SPK_HPF, C_SPK_LIMIT, C_SPK_TEST,
     C_CLOCKDU, T_DEMO, C_STATION,
@@ -289,6 +299,7 @@ extern const pal_t PAL[9];
 extern const char *PAL_NAMES[N_PAL];
 extern const char *const THROBS[];
 extern const char *THROB_COLS[N_PAL + 2];
+extern const char *const THROB_LVLS[3];
 void apply_throb(bool show);
 extern const char *const AUTONIGHT[4];
 extern const char *const CLOCKF[2];

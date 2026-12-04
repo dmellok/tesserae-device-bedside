@@ -65,8 +65,9 @@ typedef struct {
                     .chorus = 0, .birds = BIRDS_ALL, .bird_vol = 6, .audition = 0, .audition_bird = 0, .bird_soft = 35, .test = 0, \
                     .ring = 0, .ring_level = 0
 
-/* The alarm sounds: 0 is the chorus alone, then Beep, Digital, Chime, Marimba, Rising. */
-#define RS_TONES 6
+/* The alarm sounds: 0 is the chorus alone, then Beep, Digital, Chime, Marimba, Rising,
+ * and the gentle ones: Singing bowl, Glow, Lullaby, Soft chime. */
+#define RS_TONES 10
 extern const char *const RS_TONE_NAMES[RS_TONES];
 
 void rs_init(uint32_t seed);

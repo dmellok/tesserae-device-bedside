@@ -171,7 +171,9 @@ static bool s_key_deferred[4];
 void key_run(int i, bool hold)
 {
     if (local_key(i, hold)) { local_flush(); return; }          /* MENU, or the alarm ringing */
+    local_key_note(i);
     run_binding((hold ? CONFIG_BIND_KEY1_HOLD : CONFIG_BIND_KEY1) + i);
+    local_key_note(-1);
     local_flush();
 }
 

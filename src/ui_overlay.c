@@ -11,7 +11,7 @@
  * full-screen layout. */
 
 /* The overlay in force: nothing to show means none. */
-/* 4, full bleed: the dashboard has the whole glass and only a clock sits on it, in a corner. */
+/* 4, full bleed: the dashboard has the whole glass and only a small pill sits on it, in a corner. */
 int ov_kind(void) { return S.overlay == 4 ? 4 : (S.show & 0x1F) ? S.overlay : 3; }
 bool ov_active(void) { return s_mode == M_HOME && S.dash_page > 0 && S.phase != PHASE_RINGING; }
 
@@ -21,10 +21,8 @@ static bool ov_rect(int *x, int *y, int *w, int *h)
     case 0: *x = 0; *y = H - OV_STRIP_H; *w = W; *h = OV_STRIP_H; return true;
     case 1: *x = 0; *y = 0; *w = OV_LEFT_W; *h = H; return true;
     case 2: *x = 0; *y = H - OV_BOTTOM_H; *w = W; *h = OV_BOTTOM_H; return true;
-    case 4: {                                              /* a tab flush in the corner, as wide as the widest time */
-        int cw = clock_slots(NULL, 0, 0, F_XL, 0, "00:00") + (S.clock12 ? 12 + draw_font_w(F_M, "pm") : 0) + 2 * 44;
-        cw = (cw + 15) & ~15; int chh = F_XL->line_h + 2 * 22;
-        *w = cw; *h = chh; *x = (S.bleed_corner & 1) ? W - cw : 0; *y = (S.bleed_corner & 2) ? H - chh : 0; return true; }
+    case 4:                                                /* the most the pill ever covers: grown, with the keys' labels (the layer is clear) */
+        *w = BL_W; *h = BL_H; *x = (S.bleed_corner & 1) ? W - BL_INSET - BL_W : BL_INSET; *y = (S.bleed_corner & 2) ? H - BL_INSET - BL_H : BL_INSET; return true;
     default: *x = *y = *w = *h = 0; return false;
     }
 }
@@ -37,7 +35,40 @@ void viewport(int *x, int *y, int *w, int *h)
     default: *x = 0; *y = 0; *w = W; *h = H; break;
     }
 }
-void mark_ov(void) { int x, y, w, h; if (ov_rect(&x, &y, &w, &h)) mark_changed(&P_sb, &L_sb, x, y, w, h, strip_du() ? IT8951_MODE_DU : IT8951_MODE_GL16); }
+/* Everything a layer's ops cover, as one rect; false when it has none. */
+static bool ops_box(const layer_t *l, int *x0, int *y0, int *x1, int *y1)
+{
+    for (int i = 0; i < l->n; i++) {
+        int x, y, w, h; op_bbox(&l->ops[i], &x, &y, &w, &h);
+        if (x < *x0) *x0 = x;
+        if (y < *y0) *y0 = y;
+        if (x + w > *x1) *x1 = x + w;
+        if (y + h > *y1) *y1 = y + h;
+    }
+    return l->n > 0;
+}
+void mark_ov(void)
+{
+    int x, y, w, h; if (!ov_rect(&x, &y, &w, &h)) return;
+    if (ov_kind() != 4) { mark_changed(&P_sb, &L_sb, x, y, w, h, strip_du() ? IT8951_MODE_DU : IT8951_MODE_GL16); return; }
+    /* The pill: a minute's tick is the digits that changed, two-level when the
+     * clocks are. A pill of another shape (an item came or went, a key press)
+     * is the old pill's area and the new one's, in greys: the dashboard shows
+     * again where the pill was. */
+    bool same = P_sb.on && P_sb.clear && P_sb.x == L_sb.x && P_sb.y == L_sb.y && P_sb.w == L_sb.w && P_sb.h == L_sb.h;
+    bool words = same && P_sb.n == L_sb.n;                /* only white words differ: the same pill (the op count alone can match by chance) */
+    for (int i = 0; words && i < L_sb.n; i++) {
+        const op_t *a = &P_sb.ops[i], *b = &L_sb.ops[i];
+        if (a->kind != b->kind) words = false;
+        else if (a->kind != OP_TEXT) words = a->g == b->g && a->border == b->border && a->x == b->x && a->y == b->y && a->w == b->w && a->h == b->h;
+        else words = a->font == b->font && a->y == b->y && (!strcmp(a->text, b->text) ? a->g == b->g && a->x == b->x : a->g == G_WHITE && b->g == G_WHITE);
+    }
+    if (words) { mark_changed(&P_sb, &L_sb, x, y, w, h, strip_du() ? IT8951_MODE_DU : IT8951_MODE_GL16); return; }
+    if (!same) { mark(x, y, w, h, IT8951_MODE_GL16); return; }
+    int x0 = W, y0 = H, x1 = 0, y1 = 0;
+    bool a = ops_box(&P_sb, &x0, &y0, &x1, &y1), b = ops_box(&L_sb, &x0, &y0, &x1, &y1);
+    if (a || b) mark(x0 - 4, y0 - 4, x1 - x0 + 8, y1 - y0 + 8, IT8951_MODE_GL16);
+}
 /* The overlay settings changed: tell Tesserae what the dashboard has now. */
 void overlay_apply(void)
 {
@@ -89,6 +120,23 @@ bool ov_flash_tick(void)
 }
 static bool flashing(int bit) { return s_flash_until && s_flash_bit == bit; }
 
+/* Full bleed: the pill grows for those three seconds to say what a key did,
+ * and when it was a key (not the knob, the web app or Home Assistant) the
+ * four keys' labels come up beside it, the one pressed in black. */
+#define PILL_BIT 0x100
+static const char *s_pill_icon;
+static char s_pill_txt[40], s_pill_val[44];
+static int  s_pill_key = -1, s_key_now = -1;
+void local_key_note(int i) { s_key_now = i; }             /* main.c: the key whose action is running, -1 after it */
+static bool pill_up(void) { return flashing(PILL_BIT); }
+static void pill_flash(const char *icon, const char *txt, const char *val)
+{
+    s_pill_icon = icon; s_pill_key = s_key_now;
+    snprintf(s_pill_txt, sizeof s_pill_txt, "%s", txt ? txt : "");
+    snprintf(s_pill_val, sizeof s_pill_val, "%s", val ? val : "");
+    ov_flash(PILL_BIT);
+}
+
 /* The values the overlay shows, in order; returns how many (clock first when
  * shown). At night the strip keeps the clock alone, or the clock and the next
  * alarm (quiet: drawn dim, as the one thing worth a glance from the pillow). */
@@ -134,6 +182,7 @@ static int ov_values(ov_val_t *v, bool *clock, char *clk, char *clock_ampm, char
  * the overlay has one for it (bit as in Shows), else a card over the page. */
 void confirm(const char *icon, const char *txt, const char *val, int ov_bit)
 {
+    if (ov_active() && ov_kind() == 4) { pill_flash(icon, txt, val); return; }   /* full bleed: the pill says it, whatever it shows at rest */
     if (ov_bit && ov_active() && ov_kind() < 3 && (S.show & ov_bit)) {
         bool clock_only = S.night && S.at_night == 1 && (S.show & 1);
         bool alarm_only = S.night && S.at_night == 2 && (S.show & 1) && ov_bit != 2;
@@ -176,6 +225,79 @@ bool strip_du(void)
     return (ov_kind() == 0 || ov_kind() == 4) && clock_du_active();
 }
 
+/* Full bleed. At rest: a black pill inset from its corner, with the time and,
+ * before it, only what applies just now: the sound's icon while it plays, the
+ * next alarm when one is set, the lights and the A/C while they are on, and
+ * the lost connection. After a key press it is taller for three seconds and
+ * says what the key did. The time keeps its place at the pill's outer end. */
+static void build_bleed(layer_t *l, int ox, int oy, const ov_val_t *v, int n, bool clock, const char *ct, const char *ap)
+{
+    bool right = S.bleed_corner & 1, bottom = S.bleed_corner & 2, up = pill_up();
+    const bfont_t *cf = F_ML, *tf = F_M;
+    struct { const char *icon, *txt; } it[6]; int ni = 0;
+    if (!up) {
+        if (!net_connected()) it[ni++] = (typeof(it[0])){ ICON_WIFI_SLASH, NULL };
+        for (int i = 0; i < n; i++) {
+            if (v[i].bit == 4) { if (S.rain_on) it[ni++] = (typeof(it[0])){ v[i].icon, NULL }; }
+            else if (v[i].bit == 2) { if (strcmp(v[i].val, "Off")) it[ni++] = (typeof(it[0])){ ICON_ALARM, v[i].val }; }
+            else if (v[i].bit == 8) {
+                if (S.lights_on) it[ni++] = (typeof(it[0])){ ICON_LIGHTBULB, NULL };
+                if (S.ac_mode)   it[ni++] = (typeof(it[0])){ ICON_SNOWFLAKE, NULL };
+            }
+        }
+    }
+    /* the time: its slots are those of the widest, so the pill is as wide at 9:59 as at 10:00 */
+    int cw = 0, ctw = 0;
+    if (clock) { cw = clock_slots(NULL, 0, 0, cf, 0, "00:00"); ctw = clock_slots(NULL, 0, 0, cf, 0, ct); if (ap[0]) cw += 10 + draw_font_w(F_S, "pm"); }
+    int ph = up ? BL_PILL_UP : BL_PILL_H, pad = up ? 48 : 40, body = 0;
+    if (up) {
+        if (s_pill_icon) body += draw_font_w(F_IM, s_pill_icon) + 20;
+        body += draw_font_w(cf, s_pill_txt);
+        if (s_pill_val[0]) body += 18 + draw_font_w(cf, s_pill_val);
+        if (clock && 2 * pad + body + 60 + cw > BL_W) { clock = false; cw = 0; }      /* a long name: the time gives way for these seconds */
+        body = (body + 63) & ~63;            /* in steps, so a volume going 9 to 10 changes its figures and nothing else */
+    } else for (int i = 0; i < ni; i++) {
+        body += (i ? 30 : 0) + draw_font_w(F_IM, it[i].icon);
+        if (it[i].txt) body += 14 + draw_font_w(tf, it[i].txt);
+    }
+    if (!clock && !body) return;                                                   /* nothing to show: no pill */
+    int sep = clock && body ? 60 : 0;
+    int pw = 2 * pad + body + sep + cw;
+    if (pw > BL_W) pw = BL_W;
+    int px = right ? ox + BL_W - pw : ox, py = bottom ? oy + BL_H - ph : oy, cy = py + ph / 2;
+    if (S.night) {                                          /* an edge, for a dark page at night */
+        op_rrect(l, px, py, pw, ph, ph / 2, G_LIGHT);
+        op_rrect(l, px + 5, py + 5, pw - 10, ph - 10, ph / 2 - 5, G_BLACK);
+    } else op_rrect(l, px, py, pw, ph, ph / 2, G_BLACK);
+    int x = px + pad;
+    if (up) {
+        if (s_pill_icon) { op_text(l, x, cy - F_IM->line_h / 2, F_IM, G_WHITE, s_pill_icon); x += draw_font_w(F_IM, s_pill_icon) + 20; }
+        op_text(l, x, cy - cf->line_h / 2, cf, s_pill_val[0] ? G_LIGHT : G_WHITE, s_pill_txt); x += draw_font_w(cf, s_pill_txt);
+        if (s_pill_val[0]) op_text(l, x + 18, cy - cf->line_h / 2, cf, G_WHITE, s_pill_val);
+    } else for (int i = 0; i < ni; i++) {
+        if (i) x += 30;
+        op_text(l, x, cy - F_IM->line_h / 2, F_IM, G_WHITE, it[i].icon); x += draw_font_w(F_IM, it[i].icon);
+        if (it[i].txt) { op_text(l, x + 14, cy - tf->line_h / 2, tf, G_WHITE, it[i].txt); x += 14 + draw_font_w(tf, it[i].txt); }
+    }
+    if (clock) {
+        int cx = px + pw - pad - cw;
+        if (sep) op_fill(l, cx - 32, cy - 26, 4, 52, 0x7);
+        int tw = cw - (ap[0] ? 10 + draw_font_w(F_S, "pm") : 0);
+        clock_slots(l, cx + tw - ctw, cy - cf->line_h / 2, cf, G_WHITE, ct);
+        if (ap[0]) op_text(l, cx + tw + 10, cy + cf->line_h / 2 - F_S->line_h - 8, F_S, G_WHITE, ap);
+    }
+    if (!up || s_pill_key < 0) return;
+    /* the keys' labels: under the keys themselves when the pill is in their corner (top right) */
+    int ky = bottom ? oy : oy + BL_PILL_UP + 16, k0 = right ? ox + BL_W - (3 * BL_KEY_PITCH + BL_KEY_W) : ox;
+    for (int i = 0; i < 4; i++) {
+        int kx = S.bleed_corner == 1 ? KEY_CX[i] - BL_KEY_W / 2 : k0 + i * BL_KEY_PITCH;
+        bool hit = i == s_pill_key;
+        op_rrect(l, kx, ky, BL_KEY_W, BL_KEY_H, BL_KEY_H / 2, G_BLACK);
+        if (!hit) op_rrect(l, kx + 4, ky + 4, BL_KEY_W - 8, BL_KEY_H - 8, BL_KEY_H / 2 - 4, G_WHITE);
+        op_text_c(l, kx + BL_KEY_W / 2, ky + (BL_KEY_H - F_S->line_h) / 2, F_S, hit ? G_WHITE : G_BLACK, local_key_label(i));
+    }
+}
+
 void build_overlay(layer_t *l)
 {
     int ox, oy, ow, oh;
@@ -188,14 +310,7 @@ void build_overlay(layer_t *l)
     const char *wifi = net_connected() ? ICON_WIFI_HIGH : ICON_WIFI_SLASH;
     int kind = ov_kind();
 
-    if (kind == 4) {                                         /* full bleed: the time alone, white on a black tab */
-        layer_reset(l, ox, oy, ow, oh, G_BLACK);
-        int tw = clock_slots(NULL, 0, 0, F_XL, 0, ct) + (ap[0] ? 12 + draw_font_w(F_M, ap) : 0);
-        int x = ox + (ow - tw) / 2, y = oy + (oh - F_XL->line_h) / 2;
-        x += clock_slots(l, x, y, F_XL, G_WHITE, ct);
-        if (ap[0]) op_text(l, x + 12, y + F_XL->line_h - F_M->line_h - 6, F_M, G_WHITE, ap);
-        return;
-    }
+    if (kind == 4) { l->clear = true; build_bleed(l, ox, oy, v, n, clock, ct, ap); return; }   /* full bleed: a pill on the dashboard */
     if (kind == 0) {                                         /* the strip */
         uint8_t dim = strip_du() ? G_BLACK : G_DARK;
         op_fill(l, 0, oy, W, 4, G_BLACK);

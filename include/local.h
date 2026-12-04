@@ -77,8 +77,9 @@ typedef struct {
     int  wiz;                          /* first-run setup: the step showing (ui_wizard.c), -1 when it is not running */
     bool knob_click;                   /* a tick from the speaker for each detent of the knob (default off) */
     int  throb;                        /* the loading lights' effect (inputs.h THROB_*; default the scanner) */
-    int  bleed_corner;                 /* full bleed: the corner its clock sits in (0 top left, 1 top right, 2 bottom left, 3 bottom right) */
+    int  bleed_corner;                 /* full bleed: the corner its pill sits in (0 top left, 1 top right, 2 bottom left, 3 bottom right) */
     bool chorus_off;                   /* the dawn chorus switched off as a whole (the birds chosen are kept) */
+    int  throb_lvl;                    /* ...and brightness: 0 soft, 1 medium, 2 bright */
     int  throb_col;                    /* ...and colour: 0 the keys' own, 1..palette, palette + 1 rainbow */
     bool stop_clean;                   /* a full clean refresh ~15 s after the user stops (knob, keys, web app) (default on) */
     bool settle_full;                  /* ...and that full-quality pass repaints the whole screen (INIT + GC16) rather than the list */
@@ -183,6 +184,7 @@ const char *local_action_name(int i);
 
 /* Label for key i as the top bar shows it right now ("" = none). */
 const char *local_key_label(int i);
+void local_key_note(int i);            /* the key whose action is about to run (-1: none), for the full-bleed pill's key labels */
 /* Label derived from a binding spec on the home screen ("Rain off" ...). */
 const char *local_label_for_action(const char *spec);
 

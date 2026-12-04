@@ -78,6 +78,9 @@ static char           s_uid[24];           /* "bedside_a1b2c3" */
 static char           s_cid[32];           /* client id */
 static char           s_will[48];
 static int            s_disc;              /* next discovery entity to publish; -1 = done */
+static bool           s_room_known;        /* the lights and A/C as last sent on <base>/room/... */
+static uint32_t       s_room_sent[2], s_room_pend[2], s_room_at[2];   /* 0 lights, 1 A/C: sent, waiting, and since when */
+#define ROOM_SETTLE_MS 400
 static int            s_disc_total;
 static bool           s_subscribed;
 static volatile bool  s_rediscover;
@@ -182,8 +185,8 @@ static const ent_t ENTS[] = {
     { "switch", "chorus_on", "Dawn chorus", "mdi:bird", "{{ value_json.chorus.on }}", SW, 's' },
     { "number", "bird_vol", "Dawn chorus volume", "mdi:bird", "{{ value_json.chorus.vol }}", "\"min\":1,\"max\":10,\"step\":1,\"mode\":\"slider\"", 's' },
     { "button", "chorus_preview", "Preview dawn chorus", "mdi:play-circle", NULL, "\"pl_prs\":\"90\"", 's' },
-    { "select", "alarm_tone", "Alarm sound", "mdi:music-note", "{{ ['Chorus only','Beep','Digital','Chime','Marimba','Rising'][value_json.chorus.tone] }}",
-      "\"ops\":[\"Chorus only\",\"Beep\",\"Digital\",\"Chime\",\"Marimba\",\"Rising\"],\"cmd_tpl\":\"{{ ['Chorus only','Beep','Digital','Chime','Marimba','Rising'].index(value) }}\"", 's' },
+    { "select", "alarm_tone", "Alarm sound", "mdi:music-note", "{{ ['Chorus only','Beep','Digital','Chime','Marimba','Rising','Singing bowl','Glow','Lullaby','Soft chime'][value_json.chorus.tone] }}",
+      "\"ops\":[\"Chorus only\",\"Beep\",\"Digital\",\"Chime\",\"Marimba\",\"Rising\",\"Singing bowl\",\"Glow\",\"Lullaby\",\"Soft chime\"],\"cmd_tpl\":\"{{ ['Chorus only','Beep','Digital','Chime','Marimba','Rising','Singing bowl','Glow','Lullaby','Soft chime'].index(value) }}\"", 's' },
     { "button", "tone_preview", "Preview alarm sound", "mdi:play-circle-outline", NULL, "\"pl_prs\":\"-1\"", 's' },
     { "sensor", "chorus_level", "Dawn chorus level", "mdi:bird", "{{ value_json.chorus.level }}", "\"unit_of_meas\":\"%\"", 's' },
     /* the alarm clock */
@@ -358,6 +361,7 @@ static void teardown(void)
         s_cli = NULL;
     }
     s_subscribed = false; s_disc = -1; s_online_sent = false; s_state_hash = 0; s_live_sub = 0;
+    s_room_known = false;
 }
 
 static void fail(const char *why)
@@ -500,6 +504,26 @@ void ha_poll(void)
             char tp[64]; snprintf(tp, sizeof tp, "%s/state", C.base);
             if (pub(tp, st, n, true) == ERR_OK) { s_state_hash = h; s_state_at = t; }
         } else s_state_at = t;
+    }
+    {   /* The lights and the A/C, each on its own topic and only when it changes, so
+         * an automation can pass a change on to the room's own entities
+         * (<base>/room/lights, <base>/room/ac; not retained). Nothing is sent for
+         * the values the panel has when it connects: a restart must not switch
+         * the room. A change is sent once it has stood for ROOM_SETTLE_MS, so a
+         * mode and a setpoint that arrive as two commands go out as one. */
+        const local_state_t *L = local_state();
+        uint32_t now[2] = { 1u + (L->lights_on ? 1u : 0u) + ((uint32_t)L->bright << 1) + ((uint32_t)L->light_mode << 9),
+                            1u + (uint32_t)L->ac_mode + ((uint32_t)L->sp_x2 << 4) + ((uint32_t)L->fan << 12) };
+        if (!s_room_known) { for (int i = 0; i < 2; i++) s_room_sent[i] = s_room_pend[i] = now[i]; s_room_known = true; }
+        for (int i = 0; i < 2; i++) {
+            if (now[i] != s_room_pend[i]) { s_room_pend[i] = now[i]; s_room_at[i] = t; }
+            if (now[i] == s_room_sent[i] || t - s_room_at[i] < ROOM_SETTLE_MS) continue;
+            char j[64], tp[64];
+            int n = i == 0 ? snprintf(j, sizeof j, "{\"on\":%d,\"bright\":%d,\"colour\":%d}", L->lights_on ? 1 : 0, L->bright, L->light_mode)
+                           : snprintf(j, sizeof j, "{\"mode\":%d,\"sp\":%d.%d,\"fan\":%d}", L->ac_mode, L->sp_x2 / 2, (L->sp_x2 % 2) * 5, L->fan);
+            snprintf(tp, sizeof tp, "%s/room/%s", C.base, i == 0 ? "lights" : "ac");
+            if (pub(tp, j, (size_t)n, false) == ERR_OK) s_room_sent[i] = now[i];
+        }
     }
     if (!s_diag_at || t - s_diag_at >= 60000) {
         char d[200], tp[64];

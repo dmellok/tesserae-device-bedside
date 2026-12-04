@@ -202,4 +202,30 @@ where a groove across the frame guides the knife. The number sunk beside each sl
 cutting the tape beforehand instead. Lift the frame straight off afterwards.
 `../fusion/case/tape_jig.py` makes it (run after `case_mk3.py` in the same script); the slots come from `FOAM` in `case_mk3.py`.
 
+## Spares box
+
+`spares-box-tray.stl` and `spares-box-lid.stl` make a box for the spare parts that go with the device: 165 x 116 x 24 mm, with a sliding lid.
+`../renders/spares-box.png` shows it full, with the lid part of the way off.
+
+| File | Prints | Holds |
+|---|---|---|
+| `spares-box-tray.stl` | As it stands, no support | 8 Cherry MX switches in a row of wells along the front, and 32 keycaps in four rows of 8 behind them |
+| `spares-box-lid.stl` | Top down, no support | |
+
+A switch drops into its well, pins down, as far as the flange round its housing. A keycap sits top up in its pocket, either way round, so its mark
+can be read. With the lid on, nothing has room to leave its place. Between the caps in each column the rib is cut away in the middle, for a
+fingertip to lift a cap by its front and back edges.
+
+The lid slides in from the right-hand end, in a 45 degree dovetail with 0.2 mm of room at each edge. A ridge 0.8 mm high under its tail drops
+inside the right-hand wall and holds it shut; pull on the five grooves in its top to open it. If the lid is too tight or too loose to slide,
+change `LID_GAP` and print the lid again; if it does not stay shut, raise `RIDGE`.
+
+The tray is solid under the caps, so print it with sparse infill (10 to 15%): about 115 g of filament, and 40 g for the lid. Neither part
+has a revision mark.
+
+`../fusion/case/spares_box.py` makes both files and the picture. Like `keycap_plates.py` it runs in plain Python and needs fonttools, manifold3d
+and numpy (and pillow for the picture). The numbers of switches and of caps (`SWITCHES`, `CAP_COLS`, `CAP_ROWS`) are at its top, and the box
+grows or shrinks to suit: three rows of caps make it 94 mm deep. Each time it runs it puts the real keycap in every pocket and a stand-in for
+each switch, and checks that none of them touches the tray or the lid and that the lid slides the whole way out.
+
 Regenerate the knob and keycaps with `../fusion/case/keycap_export.py` (run after `case_mk3.py` in the same script).

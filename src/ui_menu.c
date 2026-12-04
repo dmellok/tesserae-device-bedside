@@ -683,7 +683,7 @@ bool local_action(const char *id)
     if (!strcmp(id, "alarm.toggle"))  { if (s_nalarms) { s_alarms[0].on = !s_alarms[0].on; publish_alarm(0); sync_alarm_summary(); } state_changed();
                                         char v[8]; if (S.alarm_on) alarm_txt(v, sizeof v); else snprintf(v, sizeof v, "Off");
                                         confirm(ICON_ALARM, "Alarm", v, 2); return true; }
-    if (!strcmp(id, "night"))         { toggle_flip(&R_T_NIGHT); state_changed(); toast(S.night ? FACE(S7_ASLEEP, ICON_MOON) : ICON_MOON, "Night mode", S.night ? "On" : "Off"); return true; }
+    if (!strcmp(id, "night"))         { toggle_flip(&R_T_NIGHT); state_changed(); confirm(S.night ? FACE(S7_ASLEEP, ICON_MOON) : ICON_MOON, "Night mode", S.night ? "On" : "Off", 0); return true; }
     if (!strcmp(id, "light.night"))   { S.lights_on = true; S.light_mode = 1; S.bright = 10; publish("set/lights", "night 10%%"); state_changed(); confirm(ICON_LIGHTBULB, "Night light", "10%", 8); return true; }
     if (!strcmp(id, "alarm.skip"))    { alarm_skip_toggle(); return true; }
     if (!strcmp(id, "dash.next"))     { dash_step(+1); return true; }
