@@ -57,6 +57,17 @@ the encoder's 6 mm D-shaft. The socket is 6.1 mm with its flat 0.05 mm clear of 
 Pushed fully home, its back face is 1 mm off the side of the case (it was 2 mm, which looked proud), and 0.5 mm off when the knob is pressed. A pocket
 in the back, 8.4 mm across and 1.6 mm deep, goes over the end of the encoder's threaded bushing, which stands 1.1 mm out of the side of the case.
 
+## Repair: encoder bracket splint
+
+`encoder-bracket-splint.stl` is for a case whose encoder bracket (the wall on the frame plate that the encoder bolts through) has cracked or snapped. It is
+a U-shaped piece, 33.4 x 21.2 x 5.7 mm, that glues against the bracket's inner face, between the two ribs: a block in each corner, the full height of the
+bracket, joined by a rail that runs under the encoder's body and down into the plate's opening, across the line where the bracket meets the plate. Nothing
+moves: the encoder, the nut and the knob sit where they did. See `../renders/encoder-bracket-splint.png`.
+
+Print it as it lies in the file, big flat face down, no supports, 100% infill. Take the encoder out, glue the break first, then glue the splint in with gel
+super glue or epoxy on the faces that touch the bracket, the ribs and the plate, and refit the encoder once it has set. If it is tight between the ribs,
+sand its two short ends. Regenerate it with `../fusion/case/encoder_splint.py` (run after `case_mk3.py` in the same script).
+
 ## Case parts
 
 The six case parts, each turned to the way it prints and numbered in the order to print them: black first, then beige.
