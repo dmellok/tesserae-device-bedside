@@ -169,6 +169,7 @@ static void verify_and_reboot(void)
     printf("ota: written and verified; restarting into the new firmware\n");
     s_state = OTA_REBOOTING;
     sleep_ms(300);
+    extern void wd_stop(void); wd_stop();   /* crash.c: the boot ROM times this restart itself */
     rom_reboot(REBOOT2_FLAG_REBOOT_TYPE_FLASH_UPDATE, 500, XIP_BASE + s_slot_start, 0);
     while (true) tight_loop_contents();
 }
@@ -182,6 +183,7 @@ static void verify_and_reboot(void)
 static bool fetch(char *url, size_t url_cap, const char *url0, uint32_t off, uint32_t len, size_t *got, uint32_t *total, uint32_t timeout_ms)
 {
     for (int a = 0; a < OTA_TRIES; a++) {
+        { extern void wd_beat(void); wd_beat(); }           /* crash.c: slow, not stuck (each try has its own timeout) */
         if (a) {
             printf("ota: no answer; trying again (%d of %d)\n", a + 1, OTA_TRIES);
             sleep_ms(1500);

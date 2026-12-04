@@ -55,6 +55,8 @@
 #define CRASH_FAULT 1u                   /* a hard fault; scratch 2 is the faulting pc */
 #define CRASH_PANIC 2u                   /* the SDK's panic(); its words went to the log */
 #define CRASH_TEST  3u                   /* the "crash=test" command: nothing went wrong */
+#define CRASH_HANG  4u                   /* the main loop stopped turning and the watchdog restarted it; scratch 2 is where it was */
+#define CRASH_EARLY_MAX 3                /* this many in a row within a minute of starting: stop restarting */
 static inline void crash_record(uint32_t kind, uint32_t pc) { watchdog_hw->scratch[1] = CRASH_MAGIC | kind; watchdog_hw->scratch[2] = pc; }
 #ifndef FW_VERSION
 #define FW_VERSION "0.1.0"
@@ -187,7 +189,33 @@ void paint_row(int y, uint8_t out[IT8951_ROW_BYTES], void *ctx);
 void repaint(void);
 void show_content(content_t c);
 
+/* What a restart must not lose: RAM the start-up code leaves alone, so it is
+ * still there after a watchdog restart or a fault (not after the power went).
+ * The log itself is in PSRAM, which keeps its contents the same way; this says
+ * where it had got to, and what the main loop was doing. */
+typedef struct {
+    uint32_t    magic;
+    uint32_t    log_w;                   /* the log's write position */
+    uint32_t    up_ms;                   /* when the main loop last turned */
+    const char *phase;                   /* what it was doing (a string in flash: only for the same build) */
+    uint32_t    build;                   /* which build wrote this */
+    uint32_t    lr;                      /* a hang: the caller of where it stopped */
+    uint32_t    magic2;
+} keep_t;
+#define KEEP_MAGIC 0x4B454550u
+extern keep_t g_keep;
+
+/* crash.c: the watchdog (the device only; nothing in the simulator) */
+void wd_start(void);                     /* from here on a main loop that stops turning restarts the panel */
+void wd_beat(void);                      /* the main loop turned */
+void wd_stop(void);                      /* before a restart the boot ROM times itself (an update, USB boot) */
+bool wd_fired(void);                     /* this start followed the hardware watchdog timing out */
+
 /* commands.c */
+void log_keep_start(void);
+const keep_t *log_prev(void);            /* the run before this one, if the power stayed on; or NULL */
+void crashlog_save(const char *why);     /* the log up to the restart, into flash */
+const char *crashlog_get(size_t *len);   /* the saved one (in flash), or NULL */
 size_t app_log_tail(char *dst, size_t cap);
 void console_input(const char *text);
 void diag_pins(void);

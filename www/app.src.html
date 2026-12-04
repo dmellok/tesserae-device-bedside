@@ -499,7 +499,10 @@ a.go{color:inherit;font-weight:600}
       <button class="btn" id="con-copy" type="button">Copy log</button>
       <button class="btn" id="con-clear" type="button">Clear view</button>
     </div>
-    <div class="hint" style="text-align:left;margin-top:10px">The same commands as the USB serial port. Typed text runs as keys; Enter on its own is a knob press (the Enter chip). The panel keeps the last 16 KB of log.</div>
+    <div id="con-crash" hidden style="margin-top:12px">
+      <button class="btn" id="con-crashlog" type="button" style="width:100%">Show the log from before the last freeze or crash</button>
+    </div>
+    <div class="hint" style="text-align:left;margin-top:10px">The same commands as the USB serial port. Typed text runs as keys; Enter on its own is a knob press (the Enter chip). The panel keeps the last 64 KB of log, through a restart too (not a power cut). If it freezes or crashes it restarts itself, and the log from before is saved until the next time.</div>
   </div>
 </section>
 
@@ -994,6 +997,8 @@ $('#conkeys').onclick=e=>{const b=e.target.closest('[data-ck]');if(!b)return;
 $('#f-con').onsubmit=e=>{e.preventDefault();const i=$('#con-in'),v=i.value;if(!v.trim()){cmd('enter=1');return}
   cmd('serial='+enc(v));i.value='';setTimeout(()=>logPoll(true),250)};
 $('#con-clear').onclick=()=>{$('#log').textContent=''};
+$('#con-crashlog').onclick=async()=>{try{const r=await fetch('/api/crashlog',{cache:'no-store'});if(!r.ok)throw 0;
+  $('#con-follow').checked=false;const el=$('#log');el.textContent=await r.text()+'\n*** End of the saved log. Turn on "Follow new lines" for the live one. ***\n';el.scrollTop=0}catch(e){toast('Nothing saved')}};
 $('#con-copy').onclick=async()=>{try{await navigator.clipboard.writeText($('#log').textContent);toast('Copied')}catch(e){const r=document.createRange();r.selectNodeContents($('#log'));const sel=getSelection();sel.removeAllRanges();sel.addRange(r);toast('Selected: copy it')}};
 
 /* ---- device ---- */
@@ -1461,6 +1466,7 @@ async function pvLoad(){
 $('#pv-r').onclick=()=>{pvSeq=-1;pvLoad()};
 function renderDesk(){
   $('#side-foot').innerHTML=`v${st.fw||'?'}<br>${st.ip||''}`;
+  $('#con-crash').hidden=!st.crashlog;
   if(desk.matches&&$('#t-room').classList.contains('on')&&!st.busy&&st.paints!==pvSeq){pvSeq=st.paints;pvLoad()}
 }
 function renderSoftware(){

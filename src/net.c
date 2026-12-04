@@ -284,6 +284,10 @@ static void handle_request(conn_t *c, size_t hdr_end)
         size_t n = app_log_read(from, s_json + h, sizeof s_json - (size_t)h, &next);
         snprintf(s_json, sizeof s_json, "%-10lu", (unsigned long)next); s_json[10] = '\n';
         respond(c, 200, "text/plain; charset=utf-8", s_json, (size_t)h + n, true);
+    } else if (!strcmp(path, "/api/crashlog")) {   /* the log from before the last crash, straight from flash */
+        size_t n = 0; const char *t = crashlog_get(&n);
+        if (!t) respond(c, 404, "text/plain", "nothing saved", 13, true);
+        else respond(c, 200, "text/plain; charset=utf-8", t, n, false);
     } else if (!strcmp(path, "/api/cmd")) {
         char name[24] = "", value[256] = "";
         const char *eq = strchr(query, '=');

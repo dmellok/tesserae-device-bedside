@@ -56,6 +56,7 @@ const char *app_setup_server(void);
 const char *app_setup_name(void);
 /* The log (the web console): text from byte `from`; *next is where to read next. */
 size_t app_log_read(uint32_t from, char *dst, size_t cap, uint32_t *next);
+const char *crashlog_get(size_t *len);   /* the log saved from before the last crash (in flash), or NULL */
 /* Render the preview at 1/scale into the app's buffer and return it; scale 0
  * returns the existing buffer without re-rendering. */
 const uint8_t *app_render_preview(int scale, size_t *len);

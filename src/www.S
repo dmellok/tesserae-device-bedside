@@ -13,4 +13,4 @@ www_desktop:
 .incbin "www/desktop.html"
 .global www_desktop_end
 www_desktop_end:
-/* www sha1 ffed8ac1519e3b7c1978a82661b499950be4b0d6 a8bf67714890ed614db4558a4e9d82c383504671 */
+/* www sha1 ad3f4ef82b9518cc4c31ee67ae345e8f068a8957 3e74fae26917efa7e1190dab8e5507a406925397 */

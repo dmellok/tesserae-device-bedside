@@ -140,6 +140,18 @@ the knob presses (it goes by itself after 10 minutes); in the standard theme
 with a card. A failed update uses the same dialog. `crash=test` on the command
 interface restarts the panel as after an error; `crash=fault` takes a real one.
 
+A freeze is handled the same way. A watchdog (`src/crash.c`) restarts the panel
+when the main loop has not turned for three minutes, or within 8 seconds when
+even the interrupts have stopped, and the dialog says where it was ("froze in
+server at 1001A2F4"). The log is kept through a restart: it lives in PSRAM and
+carries on where the last run stopped, so the web app's Console shows what led
+up to it. After a fault, a freeze or a watchdog restart, the last ~32 KB of
+log from before it is also copied to flash (`/api/crashlog`, and a button on
+the Console tab), where it stays through power cuts and updates until the next
+one. Every ten minutes a `health:` line records memory, WiFi signal and battery
+voltage. `crash=hang` and `crash=dead` freeze the panel on purpose to try the
+watchdog; `crash=save` writes the saved log now.
+
 The key lights shine through the panel from behind, and the loading lights use
 that: while a page you asked for is on its way (a key press going to the
 server, its frame coming back, the glass changing page or repainting whole)

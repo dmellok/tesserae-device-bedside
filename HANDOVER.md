@@ -1637,3 +1637,32 @@ entities and to link more than one light. Not released; the panel still runs
   entity he picked; he said it works. The address is used as typed (dev1 added
   `:8123`, and his answers on port 80). Switching real lights and a real A/C
   from the panel has still not been tried.
+
+## 2026-12-05: a watchdog, and a log that survives the restart
+
+The panel was found frozen in the morning (0.12.0, the first night of polling
+Home Assistant every 10 s). It had been restarted by hand before anyone looked,
+and the log lived only in RAM, so **the cause is not known**. This entry is the
+equipment for finding it, not the fix.
+
+- **Watchdog** (`src/crash.c`): the chip's watchdog at 8 s, fed once a second
+  from a timer interrupt (highest priority) while the main loop has turned
+  within 3 minutes (`wd_beat()`). A stopped loop is restarted from the interrupt
+  with the interrupted pc and lr recorded (`CRASH_HANG`); if the interrupts
+  stop too, the chip's watchdog does it and only the loop's phase is known.
+  `wd_stop()` goes before every restart the boot ROM times itself (the update,
+  USB boot): feeding the watchdog there would put the restart off for ever.
+  Restarting within a minute three times in a row leaves the watchdog off.
+- **The log carries over**: `g_keep` (uninitialised RAM) holds the log's write
+  position and the loop's phase; the ring is in PSRAM, which a restart does not
+  clear. `log_use_psram()` continues after the old position.
+- **Saved to flash**: after a fault, a hang or a watchdog restart the start-up
+  copies the end of the previous run's log to 15 MB + 512 KB (8 sectors):
+  `/api/crashlog`, state `crashlog` (its length), a button on the Console tab.
+- **`health:`** every 10 minutes: heap, PSRAM heap, WiFi signal, battery volts.
+
+Tried in the simulator: saving and serving the crash log (`crash=save`,
+`crash=test`). The simulator has no watchdog and re-executes on a restart, so
+the watchdog itself, the pc capture and the log carrying over are for the
+device: `crash=test`, `crash=hang` (3 minutes) and `crash=dead` (8 seconds).
+

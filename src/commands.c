@@ -211,7 +211,10 @@ static void exec_command(const char *name, const char *value)
     else if (!strcmp(name, "crash")) {                                       /* diagnostics: crash=test restarts as after a system error; crash=fault takes a real one (the device only) */
 #ifndef SIM
         if (!strcmp(value, "fault")) { printf("crash: taking a fault\n"); sleep_ms(200); __builtin_trap(); }
+        if (!strcmp(value, "hang"))  { printf("crash: hanging the main loop; the watchdog restarts it in 3 minutes\n"); for (;;) tight_loop_contents(); }
+        if (!strcmp(value, "dead"))  { printf("crash: stopping with interrupts off; the watchdog restarts it in 8 s\n"); sleep_ms(200); save_and_disable_interrupts(); for (;;) tight_loop_contents(); }
 #endif
+        if (!strcmp(value, "save"))  { crashlog_save("A test (crash=save)"); return; }
         printf("crash: restarting as after a system error (a test)\n"); crash_record(CRASH_TEST, 0); sleep_ms(200); watchdog_reboot(0, 0, 0);
     }
     else if (!strcmp(name, "showsetup")) {                                   /* diagnostics: showsetup, showsetup=failed (the WiFi could not be joined), showsetup=updating */
@@ -324,6 +327,7 @@ size_t app_state_json(char *buf, size_t cap)
     { extern volatile int g_flash_step;
       ADD("\"loop\":{\"phase\":\"%s\",\"n\":%lu,\"flash_step\":%d},", (const char *)s_phase, (unsigned long)s_loops, g_flash_step); }
     ADD("\"build\":\"%s\",", APP_BUILD);
+    { size_t cl = 0; ADD("\"crashlog\":%lu,", (unsigned long)(crashlog_get(&cl) ? cl : 0)); }
     ADD("\"ota\":{\"state\":\"%s\",\"pct\":%d,\"err\":\"%s\",\"to\":\"%s\",\"slot\":%d,\"ab\":%d,\"checked_s\":%ld,\"rel\":[",
         ota_state_name(), ota_percent(), ota_error(), ota_target_version(), ota_boot_partition(), ota_partitioned() ? 1 : 0,
         ota_checked_ms() ? (long)((to_ms_since_boot(get_absolute_time()) - ota_checked_ms()) / 1000) : -1L);
@@ -418,19 +422,36 @@ void pairing_status(void)
 static char              s_log_sram[2048];
 static char             *s_log = s_log_sram;
 uint32_t          s_log_cap = sizeof s_log_sram;
+keep_t __uninitialized_ram(g_keep);
+static keep_t s_prev;                    /* the run before, as this one found g_keep */
+static bool   s_prev_ok, s_keep_on;
 static void log_out(const char *buf, int len)
 {
     uint32_t w = s_log_w;
     for (int i = 0; i < len; i++) s_log[(w + (uint32_t)i) % LOG_RING] = buf[i];
     s_log_w = w + (uint32_t)len;
+    if (s_keep_on) g_keep.log_w = s_log_w;
+}
+static bool keep_valid(void) { return g_keep.magic == KEEP_MAGIC && g_keep.magic2 == ~KEEP_MAGIC; }
+static uint32_t build_tag(void)
+{
+    uint32_t h = 2166136261u;
+    for (const char *p = FW_VERSION; *p; p++) h = (h ^ (uint8_t)*p) * 16777619u;
+    for (const char *p = APP_BUILD; *p; p++) h = (h ^ (uint8_t)*p) * 16777619u;
+    return h;
 }
 stdio_driver_t s_log_drv = { .out_chars = log_out };
 
 void log_use_psram(char *buf, uint32_t cap)
 {
     uint32_t w = s_log_w, keep = w < s_log_cap ? w : s_log_cap;
-    for (uint32_t i = 0; i < keep; i++) buf[(w - keep + i) % cap] = s_log[(w - keep + i) % s_log_cap];
+    /* A restart with the power still on: the last run's log is still in this
+     * ring, so carry on writing where it stopped instead of over it. The web
+     * console then shows what led up to the restart, and the start after it. */
+    uint32_t base = keep_valid() ? g_keep.log_w : w - keep;
+    for (uint32_t i = 0; i < keep; i++) buf[(base + i) % cap] = s_log[(w - keep + i) % s_log_cap];
     s_log = buf; s_log_cap = cap;           /* positions stay valid: only the ring grew */
+    s_log_w = base + keep;
 }
 
 /* Log text from position `from` (bytes ever written); returns bytes copied and
@@ -446,6 +467,65 @@ size_t app_log_read(uint32_t from, char *dst, size_t cap, uint32_t *next)
 }
 
 /* The newest `cap` bytes of the log (for the boot screen). */
+/* This run takes g_keep over (after log_use_psram(), which reads the old one). */
+void log_keep_start(void)
+{
+    s_prev_ok = keep_valid();
+    if (s_prev_ok) s_prev = g_keep;
+    if (s_prev_ok && (s_prev.build != build_tag() || (uintptr_t)s_prev.phase - XIP_BASE >= 16u * 1024 * 1024)) s_prev.phase = "?";
+    memset(&g_keep, 0, sizeof g_keep);
+    g_keep.log_w = s_log_w; g_keep.phase = "boot"; g_keep.build = build_tag();
+    g_keep.magic = KEEP_MAGIC; g_keep.magic2 = ~KEEP_MAGIC;
+    s_keep_on = true;
+}
+const keep_t *log_prev(void) { return s_prev_ok ? &s_prev : NULL; }
+
+/* ---- the log from before the last crash, kept in flash ----------------------------
+ * The ring above survives a restart, not a power cut, and is written over
+ * within a couple of hours. So when a run ends in a fault, a hang or the
+ * watchdog, the next start copies the end of its log here, where it stays
+ * (through power cuts and updates) until the next time. 8 sectors past the
+ * settings: a header and up to ~32 KB of text. */
+#define CLOG_OFF    (15u * 1024 * 1024 + 512u * 1024)
+#define CLOG_SECT   8u
+#define CLOG_MAGIC  0x31474C43u           /* "CLG1" */
+#define CLOG_HDR    16u
+#define CLOG_RAW    ((const uint8_t *)XIP_NOCACHE_NOALLOC_NOTRANSLATE_BASE + CLOG_OFF)
+
+void crashlog_save(const char *why)
+{
+    if (ota_busy()) return;                                  /* the staging sector is the updater's just now */
+    uint32_t end = s_prev_ok ? s_prev.log_w : s_log_w;       /* where the run that ended had got to */
+    uint32_t lost = s_log_w - end;                           /* written over it since */
+    char head[160];
+    int hl = snprintf(head, sizeof head, "*** %s. Firmware %s, up %lu min. The log before it:\n", why, FW_VERSION,
+                      (unsigned long)((s_prev_ok ? s_prev.up_ms : to_ms_since_boot(get_absolute_time())) / 60000u));
+    uint32_t room = CLOG_SECT * 4096u - CLOG_HDR - (uint32_t)hl, n = LOG_RING > lost ? LOG_RING - lost : 0;
+    if (n > end) n = end;
+    if (n > room) n = room;
+    uint32_t total = (uint32_t)hl + n, from = end - n;
+    uint8_t *sec = config_sector_buf();
+    for (uint32_t k = 0, done = 0; k < CLOG_SECT && (k == 0 || done < total); k++) {
+        memset(sec, 0xFF, 4096);
+        uint32_t o = 0;
+        if (k == 0) { uint32_t h[4] = { CLOG_MAGIC, total, ~total, 0 }; memcpy(sec, h, sizeof h); o = CLOG_HDR; }
+        for (; o < 4096 && done < total; o++, done++) {
+            char ch = done < (uint32_t)hl ? head[done] : s_log[(from + done - (uint32_t)hl) % LOG_RING];
+            sec[o] = (uint8_t)((ch == '\n' || ch == '\t' || (uint8_t)ch >= 32) && ch != 127 ? ch : '.');
+        }
+        config_flash_sector(CLOG_OFF + k * 4096u, sec, 4096);
+    }
+    printf("crash: the log up to the restart is saved (%lu bytes): the web app's Console, or /api/crashlog\n", (unsigned long)total);
+}
+
+const char *crashlog_get(size_t *len)
+{
+    uint32_t h[3]; memcpy(h, CLOG_RAW, sizeof h);
+    if (h[0] != CLOG_MAGIC || h[1] != ~h[2] || h[1] > CLOG_SECT * 4096u - CLOG_HDR) return NULL;
+    *len = h[1];
+    return (const char *)CLOG_RAW + CLOG_HDR;
+}
+
 size_t app_log_tail(char *dst, size_t cap)
 {
     uint32_t w = s_log_w, from = w > cap ? w - (uint32_t)cap : 0, next;

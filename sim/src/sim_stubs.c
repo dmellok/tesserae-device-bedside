@@ -19,6 +19,12 @@ float power_battery_v(void) { return 4.15f; }
 float power_usb_v(void) { return 5.05f; }
 int   power_adc_pin_mv(int ch) { (void)ch; return 0; }
 
+/* ---- the watchdog (crash.c): nothing here hangs ---- */
+void wd_start(void) {}
+void wd_beat(void) {}
+void wd_stop(void) {}
+bool wd_fired(void) { return false; }
+
 /* ---- PSRAM ---- */
 uint8_t sim_psram[SIM_PSRAM_BYTES] __attribute__((aligned(16)));
 size_t psram_init(uint cs) { (void)cs; return SIM_PSRAM_BYTES; }

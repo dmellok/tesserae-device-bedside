@@ -54,7 +54,7 @@ bool     tune_banner        = true;
  * then hand over to the USB bootloader. An alarm makes sure the reset happens
  * even if the main loop is stuck. */
 static volatile bool s_usb_flash;
-int64_t usb_boot_now(alarm_id_t id, void *u) { (void)id; (void)u; reset_usb_boot(0, 0); return 0; }
+int64_t usb_boot_now(alarm_id_t id, void *u) { (void)id; (void)u; wd_stop(); reset_usb_boot(0, 0); return 0; }
 void tud_cdc_line_coding_cb(uint8_t itf, cdc_line_coding_t const *lc)
 {
     (void)itf;
@@ -73,7 +73,7 @@ void enter_usb_boot(void)
     do { paint_pump(); sleep_ms(20); }
     while ((s_flush_pending || painter_busy()) && to_ms_since_boot(get_absolute_time()) - t0 < USB_BOOT_PAINT_MS);
     sleep_ms(100);
-    reset_usb_boot(0, 0);
+    wd_stop(); reset_usb_boot(0, 0);
 }
 
 /* ---- inputs ----------------------------------------------------------------- */
@@ -234,7 +234,7 @@ int binding_index(const char *name)
 }
 
 /* While WiFi joins: keep the boot log moving. */
-static void boot_wait(void) { boot_service(); paint_pump(); }
+static void boot_wait(void) { wd_beat(); boot_service(); paint_pump(); }
 
 /* The last run ended in a system error (crash.c) and restarted: what it left
  * in the watchdog's scratch registers, as the line the UI shows once the boot
@@ -244,13 +244,27 @@ static void crash_collect(void)
 {
     uint32_t v = watchdog_hw->scratch[1], pc = watchdog_hw->scratch[2];
     watchdog_hw->scratch[1] = 0;
-    if ((v & 0xFFFFFF00u) != CRASH_MAGIC) return;
-    switch (v & 0xFFu) {
-    case CRASH_FAULT: snprintf(s_crash, sizeof s_crash, "hard fault at %08lX", (unsigned long)pc); break;
-    case CRASH_PANIC: snprintf(s_crash, sizeof s_crash, "panic, from %08lX", (unsigned long)pc); break;
-    default:          snprintf(s_crash, sizeof s_crash, "a test: nothing went wrong"); break;
+    const keep_t *k = log_prev();
+    const char *phase = k && k->phase ? k->phase : "?";
+    char why[120];
+    if ((v & 0xFFFFFF00u) != CRASH_MAGIC) {
+        if (!wd_fired()) return;
+        /* Nothing recorded a reason: the chip's watchdog timed out with even the interrupts stopped. */
+        snprintf(s_crash, sizeof s_crash, "froze in %.12s, no answer", phase);
+        snprintf(why, sizeof why, "The panel froze (main loop in \"%s\", interrupts stopped too) and the watchdog restarted it", phase);
+    } else switch (v & 0xFFu) {
+    case CRASH_FAULT: snprintf(s_crash, sizeof s_crash, "hard fault at %08lX", (unsigned long)pc);
+                      snprintf(why, sizeof why, "A hard fault at %08lX (main loop in \"%s\")", (unsigned long)pc, phase); break;
+    case CRASH_PANIC: snprintf(s_crash, sizeof s_crash, "panic, from %08lX", (unsigned long)pc);
+                      snprintf(why, sizeof why, "A panic, from %08lX (main loop in \"%s\")", (unsigned long)pc, phase); break;
+    case CRASH_HANG:  snprintf(s_crash, sizeof s_crash, "froze in %.12s at %08lX", phase, (unsigned long)pc);
+                      snprintf(why, sizeof why, "The main loop froze in \"%s\" at %08lX (called from %08lX) and the watchdog restarted it",
+                               phase, (unsigned long)pc, (unsigned long)(k ? k->lr : 0)); break;
+    default:          snprintf(s_crash, sizeof s_crash, "a test: nothing went wrong");
+                      snprintf(why, sizeof why, "A test (crash=test): nothing went wrong"); break;
     }
     printf("crash: the last run ended in a system error (%s) and restarted\n", s_crash);
+    crashlog_save(why);
 }
 
 /* ---- config seeding ------------------------------------------------------------ */
@@ -504,6 +518,7 @@ int main(void)
     size_t psram = psram_init(PSRAM_CS_PIN_PLUS2);
     have_psram = (psram >= IT8951_FRAME_BYTES);
     if (have_psram) log_use_psram((char *)(PSRAM_XIP_BASE + 7u * 1024 * 1024 + 768u * 1024), 64u * 1024);   /* 7.75 MB */
+    log_keep_start();
     if (have_psram) {   /* 1 MB heap for HTTPS (mbedTLS) and big JSON (the GitHub release list) */
         psram_heap_init(PSRAM_XIP_BASE + 4u * 1024 * 1024 + 512u * 1024, 1024u * 1024);
         cJSON_Hooks hooks = { psram_heap_malloc, psram_heap_free };
@@ -537,6 +552,7 @@ int main(void)
     if (have_psram) ota_init(PSRAM_XIP_BASE + 6u * 1024 * 1024 + 512u * 1024, 1024u * 1024);   /* 1 MB chunks */
     ota_set_version(FW_VERSION);
     ota_boot_check();
+    wd_start();              /* after the commit: until then the watchdog is the boot ROM's (it times the trial of a new image) */
     store_init();
     if (have_psram) net_set_upload_buffer(PSRAM_XIP_BASE + 5u * 1024 * 1024 + 512u * 1024);   /* 5.5 MB, 64 KB */
     if (have_psram) audio_use_buffer((int16_t *)(PSRAM_XIP_BASE + 6u * 1024 * 1024), 4u * AUDIO_SR);   /* ~4 s */
@@ -596,8 +612,9 @@ int main(void)
         /* Stall watch: any phase of the loop that holds the UI for long is
          * logged with its name and duration (see README "Diagnostics"). */
         uint32_t t0 = to_ms_since_boot(get_absolute_time()), tp = t0;
-        #define PHASE(name) do { s_phase = name; s_loops++; uint32_t _n = to_ms_since_boot(get_absolute_time()); \
+        #define PHASE(name) do { s_phase = name; g_keep.phase = name; s_loops++; uint32_t _n = to_ms_since_boot(get_absolute_time()); \
             if (_n - tp > 400) { printf("stall: %s took %lu ms\n", name, (unsigned long)(_n - tp)); } tp = _n; } while (0)
+        wd_beat();
         press_t p = poll_press(button_down);
         if (p != PRESS_NONE) on_press(p);
         PHASE("buttons");
