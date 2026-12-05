@@ -815,7 +815,48 @@ def sc_https(run):
     run.check("https: the GitHub release list", "https")
     run.notes.append("https: " + "; ".join(sorted(set(l.split("sim: tls: ")[1] for l in log_since().splitlines() if "sim: tls: TLS" in l))) )
 
-SCENARIOS = [("boot", sc_boot), ("wizard", sc_wizard), ("keys", sc_keys), ("alarm", sc_alarm), ("sleep", sc_sleep),
+# Actions the firmware knows that the key pickers leave out on purpose (bench and
+# fixed-function ones). A new action must either be offered or be added here.
+NOT_OFFERED = {"none", "back", "backlight_down", "backlight_up", "button:", "card", "clear", "dashboard", "fetch",
+               "menu_select", "open.keys", "open.status", "open.weather", "repair", "sleep", "vol.down", "vol.up"}
+
+def sc_bindings(run):
+    """The key pickers (the panel's Keys menu and the web app's Buttons page share one list): every action the
+    firmware has is offered there or left out on purpose, and every offered action works from a key."""
+    sim = run.sim
+    go_home(sim); sim.wait_idle()
+    st, _ = sim.state()
+    offered = [a["id"] for a in st["ui"]["panel"]["keyacts"]]
+    for a in st["inputs"]["actions"]:
+        if a["id"] not in offered and a["id"] not in NOT_OFFERED:
+            run.find("bindings", "the action \"%s\" (%s) can't be chosen for a key" % (a["id"], a["label"]),
+                     "it is in the action table but not in the list the panel's Keys menu and the web app's Buttons page offer", key=("offer", a["id"]))
+    for a in offered:
+        if a not in [x["id"] for x in st["inputs"]["actions"]]:
+            run.find("bindings", "the key picker offers \"%s\", which is not an action" % a, "", key=("unknown", a))
+    was = st["inputs"]["bindings"]["key1"]
+    for a in offered:
+        if a == "none": continue
+        sim.cmd("bind", "key1|" + a); time.sleep(0.4)
+        if sim.state()[0]["inputs"]["bindings"]["key1"] != a:
+            run.find("bindings", "key 1 could not be bound to %s" % a, "", key=("bind", a)); continue
+        sim.key(0, "tap"); time.sleep(1.2)
+        run.check("key 1 as %s" % a, "bindings")
+        if a == "radio.toggle":
+            s1 = sim.state()[0]
+            if not s1["local"]["rain_on"] or s1["ui"]["radio"]["state"] == "off":
+                run.find("bindings", "the Radio on/off key did not start the radio", json.dumps(s1["ui"]["radio"])[:200])
+            sim.key(0, "tap"); time.sleep(1.2)
+            if sim.state()[0]["local"]["rain_on"]: run.find("bindings", "the Radio on/off key did not stop the radio", "")
+        elif a.endswith(".toggle") or a in ("night", "alarm.skip"):
+            sim.wait_idle(); time.sleep(4.5)
+            sim.key(0, "tap"); time.sleep(1.2)                 # and back
+        go_home(sim); sim.wait_idle(); time.sleep(0.5)
+    sim.cmd("bind", "key1|" + was)
+    go_home(sim)
+    run.notes.append("bindings: %d actions offered for a key, each pressed" % len(offered))
+
+SCENARIOS = [("boot", sc_boot), ("wizard", sc_wizard), ("keys", sc_keys), ("bindings", sc_bindings), ("alarm", sc_alarm), ("sleep", sc_sleep),
              ("night", sc_night), ("radio", sc_radio), ("https", sc_https), ("web", sc_web), ("menus", sc_menus), ("settings", sc_settings), ("reboot", sc_reboot),
              ("wifi", sc_wifi_setup), ("reset", sc_reset)]
 

@@ -136,12 +136,12 @@ const char *const NIGHTKEYS[2] = { "Dim", "Off" };
 const char *const REFRESHES[3] = { "Fast", "Clean", "Full" };
 int local_refresh_mode(void) { return S.refresh_mode; }
 /* What keys 1-3 can do, pressed or held (ids as in the action table). */
-const char *const KEYACT_ID[N_KEYACT] = { "rain.toggle", "lights.toggle", "ac.toggle", "dash.prev", "dash.next", "night", "light.night",
-    "alarm.toggle", "open.sound", "open.lights", "open.ac", "open.alarm", "menu", "refresh", "live.next", "alarm.skip", "none" };
-const char *const KEYACT_NAME[N_KEYACT] = { "Sleep noise on/off", "Lights on/off", "AC on/off", "Previous dashboard", "Next dashboard", "Night mode", "Night light",
-    "Alarm on/off", "Open Rain", "Open Lights", "Open AC", "Open Alarms", "Open menu", "Refresh dashboard", "Next Live layout", "Skip next alarm", "Nothing" };
-const char *const KNOBACT_ID[N_KNOBACT]   = { "back", "none", "night", "rain.toggle", "dash.next" };
-const char *const KNOBACT_NAME[N_KNOBACT] = { "Back", "Nothing", "Night mode", "Rain on/off", "Next dashboard" };
+const char *const KEYACT_ID[N_KEYACT] = { "rain.toggle", "radio.toggle", "lights.toggle", "ac.toggle", "dash.prev", "dash.next", "night", "light.night",
+    "alarm.toggle", "open.sound", "open.radio", "open.lights", "open.ac", "open.alarm", "menu", "refresh", "live.next", "alarm.skip", "none" };
+const char *const KEYACT_NAME[N_KEYACT] = { "Sleep noise on/off", "Radio on/off", "Lights on/off", "AC on/off", "Previous dashboard", "Next dashboard", "Night mode", "Night light",
+    "Alarm on/off", "Open Rain", "Open Radio", "Open Lights", "Open AC", "Open Alarms", "Open menu", "Refresh dashboard", "Next Live layout", "Skip next alarm", "Nothing" };
+const char *const KNOBACT_ID[N_KNOBACT]   = { "back", "none", "night", "rain.toggle", "radio.toggle", "dash.next" };
+const char *const KNOBACT_NAME[N_KNOBACT] = { "Back", "Nothing", "Night mode", "Rain on/off", "Radio on/off", "Next dashboard" };
 /* Time zones: standard offset and daylight-saving rule (0 none, 1 south-east
  * Australia: first Sunday in October to first Sunday in April, 2 New Zealand:
  * last Sunday in September to first Sunday in April). */

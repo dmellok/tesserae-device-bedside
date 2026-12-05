@@ -107,8 +107,8 @@ enum { WIN_PLAIN, WIN_ACTIVE, WIN_DARK };           /* s7_window: no stripes; st
 #define N_PAL 9
 #define N_WFTEMP 9
 #define N_CLEAN 6
-#define N_KEYACT 17
-#define N_KNOBACT 5
+#define N_KEYACT 19
+#define N_KNOBACT 6
 #define N_TZ 9
 
 /* dirty regions and the repaint macros */
