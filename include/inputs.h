@@ -74,6 +74,7 @@ int32_t inputs_encoder_position(void);   /* detents since boot */
  * brighter for feedback. Persisted by the caller if wanted. */
 void    inputs_set_backlight(uint8_t level);
 void    inputs_set_night(bool night);
+void    inputs_set_knob_reverse(bool rev);   /* turns count the other way round */
 /* Key colours (RGB): the three keys, the menu key, everything at night; and
  * whether the knob's ring lights (it always flashes on a press). */
 void    inputs_set_colours(const uint8_t key[3], const uint8_t menu[3], const uint8_t night[3], bool knob);

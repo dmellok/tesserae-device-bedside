@@ -133,6 +133,7 @@ int node_rows(node_t nd, row_def_t *r)
     case N_MENUS:
         r[n++] = (row_def_t){ T_TURNHINTS, K_TOGGLE, "Turn counts", NULL, 0 };
         r[n++] = (row_def_t){ T_QUICKMENU, K_TOGGLE, "Quick menu moves", NULL, 0 };
+        r[n++] = (row_def_t){ T_KNOBREV, K_TOGGLE, "Reverse knob", NULL, 0 };
         break;
     case N_KEY:
         r[n++] = (row_def_t){ C_KEY_PRESS, K_CHOICE, "Press", NULL, s_ki };
@@ -321,6 +322,7 @@ void row_desc(const row_def_t *r, char *b, size_t n)
     case C_RESET:     snprintf(b, n, "Back to factory settings; it asks first"); break;
     case T_SPEAKER:   snprintf(b, n, "Plays through the speaker"); break;
     case T_KNOBCLICK: snprintf(b, n, "A quiet tick for each step of the knob"); break;
+    case T_KNOBREV:   snprintf(b, n, "Turning the knob goes the other way"); break;
     case C_SPK_PRESET: snprintf(b, n, "A starting point; the bands below fine-tune it"); break;
     case S_EQ:        snprintf(b, n, "Five bands, 80 Hz to 7 kHz, and the level"); break;
     case V_SPK_EQ:    snprintf(b, n, "Boost or cut around %s", SPK_EQ_NAMES[r->arg]); break;
@@ -365,7 +367,7 @@ bool toggle_get(const row_def_t *r)
     case T_AUTOUPD: return S.auto_update;
     case T_SPEAKER: return S.speaker; case T_POWERMON: return S.power_mon;
     case T_TURNHINTS: return S.turn_hints; case T_QUICKMENU: return S.quick_menus; case T_SETTLEFULL: return S.settle_full;
-    case T_STOPCLEAN: return S.stop_clean; case T_KNOBCLICK: return S.knob_click; case T_CHORUS_ON: return !S.chorus_off;
+    case T_STOPCLEAN: return S.stop_clean; case T_KNOBCLICK: return S.knob_click; case T_KNOBREV: return S.knob_rev; case T_CHORUS_ON: return !S.chorus_off;
     case T_QUICK_A2: return S.quick_a2;
     case T_LARGE: return S.large_text;
     case T_DEMO: return S.live_demo;
@@ -391,6 +393,7 @@ void toggle_flip(const row_def_t *r)
     case T_SETTLEFULL: S.settle_full = !S.settle_full; break;
     case T_STOPCLEAN: S.stop_clean = !S.stop_clean; break;
     case T_KNOBCLICK: S.knob_click = !S.knob_click; break;
+    case T_KNOBREV:   S.knob_rev = !S.knob_rev; inputs_set_knob_reverse(S.knob_rev); break;
     case T_CHORUS_ON: S.chorus_off = !S.chorus_off; break;
     case T_QUICK_A2: S.quick_a2 = !S.quick_a2; break;
     case T_LARGE:   S.large_text = !S.large_text; break;

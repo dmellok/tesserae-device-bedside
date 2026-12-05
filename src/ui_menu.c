@@ -676,6 +676,12 @@ bool local_action(const char *id)
         S.rain_on = true; publish("set/rain", "play %s", KINDS[S.rain_kind]); state_changed();
         confirm(ICON_CLOUD_RAIN, KINDS[S.rain_kind], "On", 4); return true;
     }
+    if (!strcmp(id, "radio.toggle")) {
+        /* The radio's own key: starts the station last chosen (as Radio > Playing does), and stops it. */
+        if (S.rain_on && S.rain_kind == RS_RADIO) { S.rain_on = false; publish("set/rain", "pause"); state_changed(); confirm(ICON_SPEAKER_SLASH, "Radio", "Off", 4); return true; }
+        S.rain_kind = RS_RADIO; S.rain_on = true; publish("set/rain", "radio"); state_changed();
+        confirm(ICON_SPEAKER_HIGH, "Radio", "On", 4); return true;
+    }
     if (!strcmp(id, "lights.toggle")) { toggle_flip(&R_T_LIGHTS); state_changed(); confirm(ICON_LIGHTBULB, "Lights", S.lights_on ? "On" : "Off", 8); return true; }
     if (!strcmp(id, "ac.toggle"))     { toggle_flip(&R_T_AC); state_changed();
                                         char v[16]; if (S.ac_mode) snprintf(v, sizeof v, "%s %d" DEG, AC_MODES[S.ac_mode], S.sp_x2 / 2); else snprintf(v, sizeof v, "Off");
@@ -692,7 +698,7 @@ bool local_action(const char *id)
                                         if (s_mode != M_HOME) go_home(); else mark_screen(); return true; }
     if (!strncmp(id, "open.", 5)) {
         const char *n = id + 5;
-        node_t nd = !strcmp(n, "ac") ? N_AC : !strcmp(n, "lights") ? N_LIGHTS : !strcmp(n, "sound") || !strcmp(n, "rain") ? N_RAIN :
+        node_t nd = !strcmp(n, "ac") ? N_AC : !strcmp(n, "lights") ? N_LIGHTS : !strcmp(n, "sound") || !strcmp(n, "rain") ? N_RAIN : !strcmp(n, "radio") ? N_RADIO :
                     !strcmp(n, "alarm") ? N_ALARMS : !strcmp(n, "settings") || !strcmp(n, "status") || !strcmp(n, "keys") ? N_SETTINGS :
                     !strcmp(n, "menu") ? N_ROOT : N_COUNT;
         if (nd == N_COUNT) return false;

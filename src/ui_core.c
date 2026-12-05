@@ -303,6 +303,7 @@ __attribute__((unused)) static int cyc(int v, int n, int d) { return ((v + d) % 
 const action_t ACTIONS[] = {
     { "none",          "Nothing" },
     { "rain.toggle",   "Sleep noise on/off (stops the radio)" },
+    { "radio.toggle",  "Radio on/off" },
     { "lights.toggle", "Lights on/off" },
     { "ac.toggle",     "AC on/off" },
     { "alarm.toggle",  "Alarm on/off" },
@@ -311,6 +312,7 @@ const action_t ACTIONS[] = {
     { "dash.next",     "Next dashboard" },
     { "dash.prev",     "Previous dashboard" },
     { "open.sound",    "Open Sound" },
+    { "open.radio",    "Open Radio" },
     { "open.lights",   "Open Lights" },
     { "open.ac",       "Open AC" },
     { "open.alarm",    "Open Alarm" },
@@ -349,6 +351,8 @@ const char *action_icon(const char *spec)
 {
     if (!spec || !spec[0] || !strcmp(spec, "none")) return NULL;
     if (!strcmp(spec, "rain.toggle")) return S.rain_on && S.rain_kind == RS_RADIO ? ICON_SPEAKER_SLASH : ICON_CLOUD_RAIN;   /* a stop key while the radio plays */
+    if (!strcmp(spec, "radio.toggle")) return S.rain_on && S.rain_kind == RS_RADIO ? ICON_SPEAKER_SLASH : ICON_SPEAKER_HIGH;
+    if (!strcmp(spec, "open.radio")) return ICON_SPEAKER_HIGH;
     if (!strcmp(spec, "open.sound")) return ICON_CLOUD_RAIN;
     if (!strcmp(spec, "lights.toggle") || !strcmp(spec, "light.night") || !strcmp(spec, "open.lights")) return ICON_LIGHTBULB;
     if (!strcmp(spec, "ac.toggle") || !strcmp(spec, "open.ac")) return ICON_SNOWFLAKE;
@@ -368,6 +372,7 @@ const char *local_label_for_action(const char *spec)
     if (!spec || !spec[0] || !strcmp(spec, "none")) return "";
     /* Fixed names: the status bar shows the state, so a toggle repaints one area. */
     if (!strcmp(spec, "rain.toggle"))   return S.rain_on && S.rain_kind == RS_RADIO ? "Stop" : KINDS[S.rain_kind == RS_RADIO ? S.sleep_kind : S.rain_kind];   /* the noise it starts; Stop while the radio plays */
+    if (!strcmp(spec, "radio.toggle"))  return S.rain_on && S.rain_kind == RS_RADIO ? "Stop" : "Radio";
     if (!strcmp(spec, "lights.toggle")) return "Lights";
     if (!strcmp(spec, "ac.toggle"))     return "AC";
     if (!strcmp(spec, "alarm.toggle"))  return "Alarm";

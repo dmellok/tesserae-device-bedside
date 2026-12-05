@@ -75,6 +75,7 @@ typedef struct {
     int  load_1bpp;                    /* two-level loads one bit per pixel: 0 off, 1 on, 2 on with the bits inverted (experimental, it8951.h) */
     int  clean_min;                    /* a full clean refresh this many minutes after partials while idle (default 10) */
     int  wiz;                          /* first-run setup: the step showing (ui_wizard.c), -1 when it is not running */
+    bool knob_rev;                     /* the knob counts the other way round (default off) */
     bool knob_click;                   /* a tick from the speaker for each detent of the knob (default off) */
     int  throb;                        /* the loading lights' effect (inputs.h THROB_*; default the scanner) */
     int  bleed_corner;                 /* full bleed: the corner its pill sits in (0 top left, 1 top right, 2 bottom left, 3 bottom right) */

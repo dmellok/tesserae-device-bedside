@@ -21,6 +21,8 @@ static bool     s_enc, s_keys;
 static int      s_enc_fail, s_key_fail;   /* consecutive failed reads */
 static uint32_t s_last_poll_ms, s_last_probe_ms;
 static int32_t  s_position;
+static bool     s_knob_rev;
+void inputs_set_knob_reverse(bool rev) { s_knob_rev = rev; }
 
 /* knob button */
 static bool     s_btn_down;
@@ -298,6 +300,7 @@ input_event_t inputs_poll(void)
         if (!seesaw_encoder_delta(ENCODER_ADDR, &d)) {
             if (++s_enc_fail >= LOST_AFTER) { printf("inputs: encoder lost after %d failed reads\n", s_enc_fail); s_enc = false; s_enc_fail = 0; }
         } else if ((s_enc_fail = 0), d != 0) {
+            if (s_knob_rev) d = -d;                 /* Settings > Keys and knob: for a hand that expects it the other way */
             s_position += d;
             return ev(IN_TURN, (int)d);
         }
