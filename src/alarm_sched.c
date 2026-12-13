@@ -47,6 +47,13 @@ float alarm_chorus_level(int32_t delta_s, int window_s)
     return 0.05f + 0.75f * powf(pr, 1.2f);
 }
 
+float alarm_sound_level(int32_t delta_s)
+{
+    if (delta_s <= ALARM_QUIET_S) return 0.0f;
+    if (delta_s >= ALARM_QUIET_S + ALARM_QUIET_FADE_S) return 1.0f;
+    return (float)(delta_s - ALARM_QUIET_S) / (float)ALARM_QUIET_FADE_S;
+}
+
 bool alarm_auto_night_in(int setting, int m)
 {
     if (setting < 1 || setting > 3) return false;

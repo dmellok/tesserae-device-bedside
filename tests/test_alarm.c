@@ -111,6 +111,22 @@ static void chorus_builds_through_the_window(void)
     }
 }
 
+static void the_sleep_sound_stops_15_min_before_the_alarm(void)
+{
+    CHECK_NEAR(alarm_sound_level(3600), 1.0, 1e-6);                  /* the night: playing */
+    CHECK_NEAR(alarm_sound_level(16 * 60), 1.0, 1e-6);               /* the fade starts a minute ahead */
+    CHECK_NEAR(alarm_sound_level(15 * 60 + 30), 0.5, 1e-4);          /* half way down */
+    CHECK_NEAR(alarm_sound_level(15 * 60), 0.0, 1e-6);               /* stopped, 15 min before */
+    CHECK_NEAR(alarm_sound_level(60), 0.0, 1e-6);
+    CHECK_NEAR(alarm_sound_level(0), 0.0, 1e-6);
+    float prev = 1.0f;
+    for (int s = 17 * 60; s >= 14 * 60; s -= 5) {                    /* only ever down as the alarm nears */
+        float v = alarm_sound_level(s);
+        CHECK(v <= prev);
+        prev = v;
+    }
+}
+
 static void splits_local_time(void)
 {
     int wd, sec; int64_t minute;
@@ -147,6 +163,7 @@ int main(void)
     RUN(exact_time_without_in_minute_is_a_week_away);
     RUN(wake_window_uses_early_minutes);
     RUN(chorus_builds_through_the_window);
+    RUN(the_sleep_sound_stops_15_min_before_the_alarm);
     RUN(splits_local_time);
     RUN(auto_night_window);
     return test_summary("alarm");

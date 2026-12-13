@@ -7,7 +7,7 @@
 static void refresh_after_set(void)
 {
     rebuild();
-    if (s_mode == M_HOME) R_SBMID();
+    if (s_mode == M_HOME) { R_SBMID(); mark_diff(&P_top, &L_top, IT8951_MODE_GL16); }   /* the key labels follow the state too (the rain key names the sound it starts) */
     else mark(0, TB_H, W, SB_Y - TB_H, IT8951_MODE_GL16);
 }
 
@@ -93,6 +93,7 @@ bool local_set(const char *key, const char *val)
     else if (!strcmp(key, "settle_full"))  { S.settle_full = v != 0; return true; }
     else if (!strcmp(key, "wiz"))          { if (v >= WZ_STEPS) return false; if (v < 0) wizard_finish(); else wizard_goto(v); return true; }   /* setup: a step, or -1 to finish */
     else if (!strcmp(key, "stop_clean"))   { S.stop_clean = v != 0; return true; }
+    else if (!strcmp(key, "key_hints"))    { if (v < 0 || v > 5) return false; S.key_hints = v; mark_screen(); return true; }
     else if (!strcmp(key, "bleed_corner")) { if (v < 0 || v > 3) return false; S.bleed_corner = v; if (s_mode == M_HOME) mark_screen(); return true; }
     else if (!strcmp(key, "alarm_skip"))   { if (alarm_skipping() != (v != 0)) alarm_skip_toggle(); return true; }
     else if (!strcmp(key, "chorus_on"))    { S.chorus_off = v == 0; if (s_mode == M_LIST) mark_screen(); return true; }
@@ -233,7 +234,7 @@ static void ext_pack(ext_blob_t *b)
     b->rsv1[31] = (char)(S.theme + 1);                           /* 0 = not set: standard */
     b->rsv1[32] = (char)((S.knob_click ? 2 : 1) | (S.knob_rev ? 0x10 : 0));   /* the click below (0 = not set: off), the knob reversed above */
     b->rsv1[33] = (char)((S.throb + 1) | ((S.throb_lvl + 1) << 4));   /* the effect + 1 below, the brightness + 1 above (0 = not set: soft) */ b->rsv1[34] = (char)(S.throb_col + 1); b->rsv1[35] = (char)(S.chorus_off ? 2 : 1);
-    b->rsv1[36] = (char)(S.bleed_corner + 1);                    /* 0 = not set: top right */
+    b->rsv1[36] = (char)((S.bleed_corner + 1) | ((S.key_hints + 1) << 4));   /* the pill's corner + 1 below (0 = not set: top right), the hold hints + 1 above (0 = not set: corner) */
     { uint32_t sk = alarm_skip_get(); memcpy(&b->rsv1[37], &sk, 4); }   /* the ring being skipped, as a minute; survives a restart */   /* the loading lights; 0 = not set: the scanner, in the keys' colours */
     memcpy(b->rec, S.rec, sizeof b->rec);
 }
@@ -272,7 +273,8 @@ void ext_load(void)
         S.knob_click = ((uint8_t)b.rsv1[32] & 0x0F) == 2;
         S.knob_rev = ((uint8_t)b.rsv1[32] & 0x10) != 0; inputs_set_knob_reverse(S.knob_rev);
         S.chorus_off = (uint8_t)b.rsv1[35] == 2;                /* 0 = not set: on */
-        if (b.rsv1[36]) S.bleed_corner = clampi((uint8_t)b.rsv1[36] - 1, 0, 3);
+        if (b.rsv1[36] & 0x0F) S.bleed_corner = clampi(((uint8_t)b.rsv1[36] & 0x0F) - 1, 0, 3);
+        if ((uint8_t)b.rsv1[36] >> 4) S.key_hints = clampi(((uint8_t)b.rsv1[36] >> 4) - 1, 0, 5);
         { uint32_t sk; memcpy(&sk, &b.rsv1[37], 4); alarm_skip_set(sk); }
         if (b.rsv1[33] & 0x0F) S.throb = clampi(((uint8_t)b.rsv1[33] & 0x0F) - 1, 0, THROB_EFFECTS - 1);
         if ((uint8_t)b.rsv1[33] >> 4) S.throb_lvl = clampi(((uint8_t)b.rsv1[33] >> 4) - 1, 0, 2);
@@ -391,8 +393,8 @@ size_t local_state_json(char *b, size_t cap)
       S.key_col, S.menu_col, S.night_col, S.knob_light, S.auto_night, S.clock12, S.snooze_min);
     for (int i = 0; i < N_PAL; i++) J("%s\"%s\"", i ? "," : "", PAL[i].name);
     {   int vx, vy, vw, vh; viewport(&vx, &vy, &vw, &vh);
-        J("],\"bleed_corner\":%d,\"throb_lvl\":%d,\"throb\":%d,\"throb_col\":%d,\"knob_click\":%d,\"knob_rev\":%d,\"auto_update\":%d,\"turn_hints\":%d,\"large_text\":%d,\"theme\":%d,\"quick_a2\":%d,\"onebit\":%d,\"clock_du\":%d,\"live_demo\":%d,\"live_layout\":%d,\"live_dark\":%d,\"quick_menus\":%d,\"settle_full\":%d,\"clean_min\":%d,\"stop_clean\":%d,\"wf_temp\":%d,\"temp_sensed\":%d,\"temp_forced\":%d,\"refresh_mode\":%d,\"night_keys\":%d,\"overlay\":%d,\"show\":%d,\"at_night\":%d,\"tz\":%d,\"auto_time\":%d,\"vp\":[%d,%d,%d,%d],\"tzs\":[",
-          S.bleed_corner, S.throb_lvl, S.throb, S.throb_col, S.knob_click, S.knob_rev, S.auto_update, S.turn_hints, S.large_text, S.theme, S.quick_a2, S.load_1bpp, S.clock_du, S.live_demo, S.live_layout, S.live_dark, S.quick_menus, S.settle_full, S.clean_min, S.stop_clean, S.wf_temp, it8951_temp_sensed(), it8951_temp_forced(), S.refresh_mode, S.night_keys, S.overlay, S.show, S.at_night, S.tz, S.auto_time, vx, vy, vw, vh); }
+        J("],\"key_hints\":%d,\"bleed_corner\":%d,\"throb_lvl\":%d,\"throb\":%d,\"throb_col\":%d,\"knob_click\":%d,\"knob_rev\":%d,\"auto_update\":%d,\"turn_hints\":%d,\"large_text\":%d,\"theme\":%d,\"quick_a2\":%d,\"onebit\":%d,\"clock_du\":%d,\"live_demo\":%d,\"live_layout\":%d,\"live_dark\":%d,\"quick_menus\":%d,\"settle_full\":%d,\"clean_min\":%d,\"stop_clean\":%d,\"wf_temp\":%d,\"temp_sensed\":%d,\"temp_forced\":%d,\"refresh_mode\":%d,\"night_keys\":%d,\"overlay\":%d,\"show\":%d,\"at_night\":%d,\"tz\":%d,\"auto_time\":%d,\"vp\":[%d,%d,%d,%d],\"tzs\":[",
+          S.key_hints, S.bleed_corner, S.throb_lvl, S.throb, S.throb_col, S.knob_click, S.knob_rev, S.auto_update, S.turn_hints, S.large_text, S.theme, S.quick_a2, S.load_1bpp, S.clock_du, S.live_demo, S.live_layout, S.live_dark, S.quick_menus, S.settle_full, S.clean_min, S.stop_clean, S.wf_temp, it8951_temp_sensed(), it8951_temp_forced(), S.refresh_mode, S.night_keys, S.overlay, S.show, S.at_night, S.tz, S.auto_time, vx, vy, vw, vh); }
     for (int i = 0; i < N_TZ; i++) J("%s\"%s\"", i ? "," : "", TZ_NAMES[i]);
     J("],\"keyacts\":[");
     for (int i = 0; i < N_KEYACT; i++) J("%s{\"id\":\"%s\",\"label\":\"%s\"}", i ? "," : "", KEYACT_ID[i], KEYACT_NAME[i]);

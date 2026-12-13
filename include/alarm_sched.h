@@ -34,5 +34,13 @@ int alarm_window_s(const alarm_t *a);
  * window, rising from 0.05 at its start to 0.8 just before the alarm. */
 float alarm_chorus_level(int32_t delta_s, int window_s);
 
+/* The sleep sound stops ahead of an alarm, so the last of the night is quiet
+ * (or the birds' alone): it fades over ALARM_QUIET_FADE_S and is off from
+ * ALARM_QUIET_S before the ring. This is its level delta_s before the alarm:
+ * 1 until the fade starts, 0 once it has stopped. */
+#define ALARM_QUIET_S      (15 * 60)
+#define ALARM_QUIET_FADE_S 60
+float alarm_sound_level(int32_t delta_s);
+
 /* Auto night: setting 0 off, 1..3 = from 21/22/23:00 until 07:00. */
 bool alarm_auto_night_in(int setting, int minute_of_day);

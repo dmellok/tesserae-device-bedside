@@ -118,6 +118,7 @@ int node_rows(node_t nd, row_def_t *r)
         static const char *const KEY_L[3] = { "Key 1", "Key 2", "Key 3" };
         for (int i = 0; i < 3; i++) r[n++] = (row_def_t){ S_KEY, K_SUB, KEY_L[i], NULL, i };
         r[n++] = (row_def_t){ C_KNOB_HOLD, K_CHOICE, "Knob hold", NULL, 0 };
+        r[n++] = (row_def_t){ C_KEYHINTS, K_CHOICE, "Hold hints", NULL, 0 };
         r[n++] = (row_def_t){ S_KEYLIGHTS, K_SUB, "Key lights", NULL, 0 };
         r[n++] = (row_def_t){ S_MENUS, K_SUB, "Menus", NULL, 0 };
         break; }
@@ -289,6 +290,7 @@ void row_desc(const row_def_t *r, char *b, size_t n)
     case C_NIGHTKEYS: snprintf(b, n, "The key lights at night: a low glow, or off"); break;
     case S_KEY:       snprintf(b, n, "What a press and a hold of key %d do", r->arg + 1); break;
     case C_KNOB_HOLD: snprintf(b, n, "What holding the knob down does"); break;
+    case C_KEYHINTS:  snprintf(b, n, S.key_hints ? "How the top bar shows what holding a key does" : "The top bar shows only what a press does"); break;
     case S_KEYLIGHTS: snprintf(b, n, "Brightness and colours"); break;
     case S_MENUS:     snprintf(b, n, "Turn counts and quick moves"); break;
     case V_KEYS:      snprintf(b, n, "How bright the key lights are"); break;
@@ -502,6 +504,7 @@ int choice_opts(item_t id, const char *const **o)
     case C_NIGHTKEYS: *o = NIGHTKEYS; return 2;
     case C_KEY_PRESS: case C_KEY_HOLD: *o = KEYACT_NAME; return N_KEYACT;
     case C_KNOB_HOLD: *o = KNOBACT_NAME; return N_KNOBACT;
+    case C_KEYHINTS:  { static const char *const KEYHINTS[6] = { "Off", "Slash", "Corner", "Corner tab", "Split key", "Two rows" }; *o = KEYHINTS; return 6; }
     case C_TZ:        *o = TZ_NAMES; return N_TZ;
     case C_REFRESHMODE: *o = REFRESHES; return 3;
     case C_WFTEMP:    *o = WFTEMPS; return N_WFTEMP;
@@ -543,6 +546,7 @@ int choice_get(item_t id)
     case C_RESET:     return 0;
     case C_THUNDER:   return !S.thunder ? 0 : S.thunder_near < 50 ? 1 : 2;
     case C_OVERLAY:   return S.overlay;
+    case C_KEYHINTS:  return S.key_hints;
     case C_BLEEDCORNER: return S.bleed_corner;
     case C_ATNIGHT:   return S.at_night;
     case C_CLOCKDU:   return S.clock_du;
@@ -596,6 +600,7 @@ void choice_set(item_t id, int k)
     case C_ALARM_TONE: S.alarm_tone = k; publish("config/alarm_tone", "%s", RS_TONE_NAMES[k]); break;
     case C_RESET:     if (k == 1) { printf("local: master reset asked for\n"); s_req = LREQ_RESET; } break;
     case C_OVERLAY:   S.overlay = k; overlay_apply(); break;
+    case C_KEYHINTS:  S.key_hints = k; break;
     case C_BLEEDCORNER: S.bleed_corner = k; break;
     case C_ATNIGHT:   S.at_night = k; break;
     case C_CLOCKDU:   S.clock_du = k; break;

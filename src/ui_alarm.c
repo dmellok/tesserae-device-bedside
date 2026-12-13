@@ -70,6 +70,7 @@ static int64_t  s_fired_min = -10;
  * Stopping it skips that ring too (you are up); the minute it would ring: */
 static int64_t  s_prewake_ring_min = -10, s_skip_min = -10;
 static int      s_prewake_alarm = -1;
+static int64_t  s_quiet_min = -10;      /* the ring the sleep sound is fading out for (it stops ALARM_QUIET_S before) */
 
 bool clock_now(int *wday, int *sec, int64_t *minute)
 {
@@ -227,6 +228,7 @@ void local_alarm_tick(bool *changed)
         } else last_in = -1;
     }
     float c = 0;
+    S.wake_fade = 1.0f;
     if (s_preview_len_ms) {                         /* preview: build, then 20 s at full */
         uint32_t el = t - s_preview_start_ms;
         if (el < s_preview_len_ms) c = 0.05f + 0.95f * (float)el / (float)s_preview_len_ms;
@@ -260,6 +262,19 @@ void local_alarm_tick(bool *changed)
     if (best >= 0 && best_delta > 0) {
         int win = alarm_window_s(&s_alarms[best]);
         int64_t ring_min = (minute * 60 + sec % 60 + best_delta) / 60;
+        /* The sleep sound stops 15 min before the alarm: it fades over the minute
+         * before that, then switches off as the sleep timer does. Only a sound
+         * that played through the fade is stopped, so one started by hand inside
+         * the 15 min plays (and fades under the chorus, as before). Not on a
+         * morning whose alarm is skipped. */
+        if (ring_min != s_skip_min) {
+            float q = alarm_sound_level(best_delta);
+            if (q > 0.0f && q < 1.0f) { s_quiet_min = ring_min; S.wake_fade = q; }
+            else if (q <= 0.0f && s_quiet_min == ring_min) {
+                s_quiet_min = -10;
+                if (S.rain_on) { printf("local: sleep sound stopped ahead of the alarm\n"); local_set("rain_on", "0"); if (changed) *changed = true; }
+            }
+        }
         if (best_delta <= win && ring_min == s_skip_min) { if (S.phase == PHASE_PREWAKE) S.phase = PHASE_IDLE; S.chorus = c; return; }   /* stopped this morning */
         if (best_delta <= win) {
             s_prewake_ring_min = ring_min; s_prewake_alarm = best;

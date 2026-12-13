@@ -46,6 +46,7 @@ typedef struct {
     uint32_t strike;                                                  /* bumped to roll thunder now */
     /* the dawn chorus (birds.h): which species, its own volume, how built up it is */
     uint16_t birds; int bird_vol; float chorus; uint32_t audition; int audition_bird;
+    float wake_fade;                                                  /* the sleep sound's level as it fades out ahead of an alarm (alarm_sched.h): 1 otherwise */
     int  bird_soft;                                                   /* 0 natural .. 100 soft (rainsynth.h) */
     int  station;                                                     /* the radio preset playing when the kind is Radio (radio.h); -1: the SomaFM channel in soma */
     char soma[16];                                                    /* that channel's id (soma.h) */
@@ -79,6 +80,7 @@ typedef struct {
     bool knob_click;                   /* a tick from the speaker for each detent of the knob (default off) */
     int  throb;                        /* the loading lights' effect (inputs.h THROB_*; default the scanner) */
     int  bleed_corner;                 /* full bleed: the corner its pill sits in (0 top left, 1 top right, 2 bottom left, 3 bottom right) */
+    int  key_hints;                    /* how a key's hold action shows beside its press action in the top bar: 0 off, 1 slash, 2 corner, 3 corner tab, 4 split key, 5 two rows */
     bool chorus_off;                   /* the dawn chorus switched off as a whole (the birds chosen are kept) */
     int  throb_lvl;                    /* ...and brightness: 0 soft, 1 medium, 2 bright */
     int  throb_col;                    /* ...and colour: 0 the keys' own, 1..palette, palette + 1 rainbow */

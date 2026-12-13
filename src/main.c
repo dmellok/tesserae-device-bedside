@@ -346,7 +346,7 @@ static void audio_update(void)
     if (changed) local_flush();
     const local_state_t *ls = local_state();
     const store_ent_t *rec = ls->rain_kind == RS_RECORDING ? recording_file(ls->rec) : NULL;
-    rs_params_t p = { .on = ls->rain_on, .kind = ls->rain_kind, .level = ls->rain_lvl, .volume = ls->vol, .fade = fade,
+    rs_params_t p = { .on = ls->rain_on, .kind = ls->rain_kind, .level = ls->rain_lvl, .volume = ls->vol, .fade = fade * ls->wake_fade,
                       .patter = ls->patter, .wash = ls->wash, .tone = ls->tone, .wind = ls->wind, .surface = ls->surface,
                       .thunder = ls->thunder, .thunder_near = ls->thunder_near, .strike = ls->strike,
                       .chorus = ls->chorus, .birds = local_chorus_birds(), .bird_vol = ls->bird_vol,

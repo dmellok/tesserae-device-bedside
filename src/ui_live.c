@@ -545,7 +545,8 @@ bool local_live_tick_inner(void)
     int ah = 0, am = 0, aon = 0, amask = 0, ae = 0;
     if (ai >= 0) local_alarm_get(ai, &ah, &am, &aon, &amask, &ae);
     uint32_t sig = (uint32_t)(left > 0 ? sleep_stop_min() : -1) * 2654435761u ^ (uint32_t)(ai * 7 + ah * 60 + am) * 40503u
-                 ^ (uint32_t)ae * 31u ^ (uint32_t)S.rain_on * 977u ^ (uint32_t)(chorus_on() ? S.birds : 0) * 13u
+                 ^ (uint32_t)ae * 31u ^ (uint32_t)S.rain_on * 977u ^ (uint32_t)(S.rain_kind * 64 + S.rain_lvl * 8 + S.station + 1) * 7919u   /* the sound line names the kind, its level and the station */
+                 ^ (uint32_t)(chorus_on() ? S.birds : 0) * 13u
                  ^ (uint32_t)(S.ac_mode * 100 + S.sp_x2 + S.fan * 1000 + S.room_x10 * 7) * 2246822519u;
     if (!vis) { last_min = mn; last_sig = sig; return false; }
     bool any = false;

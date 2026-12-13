@@ -83,6 +83,36 @@ static void key_role(int i, const char **icon, const char **label)
     *label = s_mode == M_VALUE ? VAL[i] : NAV[i];
     *icon = i == 2 ? ICON_CHECK : i == 3 ? ICON_ARROW_U_UP_LEFT : NULL;     /* up, down, less and more are drawn */
 }
+/* What holding key i does on this screen, for the top bar's hold hints: an
+ * icon, and a word where there is one. On the home screen keys 1-3 have their
+ * hold bindings; in the menus the orange key's hold goes home. */
+static bool key_hold_role(int i, const char **icon, const char **label)
+{
+    *icon = NULL; *label = "";
+    if (i < 0 || i > 3 || S.phase == PHASE_RINGING) return false;
+    if (s_mode != M_HOME) { if (i != 3) return false; *icon = ICON_HOUSE; *label = "Home"; return true; }
+    if (i == 3) return false;
+    const char *b = config_get()->bind[CONFIG_BIND_KEY1_HOLD + i];
+    if (!b[0] || !strcmp(b, "none")) return false;
+    *icon = action_icon(b); *label = local_label_for_action(b);
+    return *icon != NULL;
+}
+/* An icon and a word side by side, centred on cx in a row h tall from y. When
+ * the pair is wider than maxw the word drops a size, then goes alone, then
+ * leaves the icon alone. */
+static void key_pair(layer_t *l, int cx, int y, int h, const bfont_t *fi, const char *ic, const bfont_t *ft, const bfont_t *ft2, uint8_t g, const char *t, int maxw)
+{
+    int iw = draw_font_w(fi, ic), gap = 8;
+    if (t[0] && iw + gap + draw_font_w(ft, t) > maxw && iw + gap + draw_font_w(ft2, t) <= maxw) ft = ft2;
+    int tw = t[0] ? draw_font_w(ft, t) : 0;
+    if (tw && iw + gap + tw > maxw) {
+        if (tw <= maxw) { op_text_c(l, cx, y + (h - ft->line_h) / 2, ft, g, t); return; }
+        tw = 0;
+    }
+    int x = cx - (iw + (tw ? gap + tw : 0)) / 2;
+    op_text(l, x, y + (h - fi->line_h) / 2, fi, g, ic);
+    if (tw) op_text(l, x + iw + gap, y + (h - ft->line_h) / 2, ft, g, t);
+}
 const char *local_key_label(int i)
 {
     const char *icon, *label; key_role(i, &icon, &label); return label;
@@ -136,9 +166,40 @@ void build_top(layer_t *l, bool inv)
         if (i == 3 && s7) { op_fill(l, cx - 81, 21, 162, 111, fg); g = bg; }     /* MENU, as a menu title held down */
         else if (i == 3) op_frame(l, cx - 82, 20, 164, 112, 3, fg);
         }
-        if (ic) op_text_c(l, cx, 26, F_IM, g, ic);
+        /* the hold hint: what holding the key does, beside what a press does, in the style chosen (Keys and knob, Hold hints) */
+        const char *hic, *hlab;
+        int hint = ic && S.key_hints && key_hold_role(i, &hic, &hlab) ? S.key_hints : 0;
+        uint8_t paper = g == bg ? fg : in ? G_WHITE : bg;       /* what the key's own ground is: the bar, or the block MENU sits on */
+        const bfont_t *lfit = draw_font_w(lf, lab) <= 150 && 82 + lf->line_h <= 134 ? lf : sf;   /* inside the key's frame, large text or not */
+        if (hint == 4) {                    /* split key: a cap cut corner to corner, the press above, the hold below; no words */
+            if (i != 3 && !in) { op_rrect_r(l, cx - 68, 22, 136, 106, 14, g);   /* MENU's frame and an Instrument button are the cap already */ op_rrect_r(l, cx - 65, 25, 130, 100, 11, paper); }
+            op_line(l, cx - 58, 118, cx + 58, 32, 3, g);
+            op_text(l, cx - 56, 30, F_IM, g, ic);
+            op_text_r(l, cx + 56, 84, F_I, g, hic);
+            continue;
+        }
+        if (hint == 5) {                    /* two rows: the press and its word, a rule, the hold and its word */
+            key_pair(l, cx, 22, 50, F_IR, ic, F_LBL, F_S, g, lab, 152);
+            op_fill(l, cx - 66, 75, 132, 2, g);
+            key_pair(l, cx, 80, 46, F_I, hic, F_S, F_S, g, hlab, 152);
+            continue;
+        }
+        if (hint == 1) {                    /* slash: the press, a slash, the hold smaller */
+            int w1 = draw_font_w(F_IM, ic), w2 = draw_font_w(F_I, hic), x = cx - (w1 + 30 + w2) / 2;
+            op_text(l, x, 26, F_IM, g, ic);
+            op_line(l, x + w1 + 21, 30, x + w1 + 9, 70, 3, g);
+            op_text(l, x + w1 + 30, 26 + (F_IM->line_h - F_I->line_h) / 2, F_I, g, hic);
+        } else if (hint == 2) {             /* corner: the hold small in the top corner, as a number key's second legend */
+            op_text_c(l, cx, 26, F_IM, g, ic);
+            op_text_r(l, cx + (in ? 62 : i == 3 ? 72 : 76), in ? 30 : i == 3 ? 28 : 22, F_I, g, hic);   /* Instrument: inside the button's rounded corner */
+        } else if (hint == 3) {             /* corner tab: the hold on a solid tab in the corner */
+            op_text_c(l, cx - (in ? 24 : 14), 26, F_IM, g, ic);
+            int tx = cx + (in ? 14 : 30), ty = in ? 30 : i == 3 ? 26 : 20;
+            op_rrect_r(l, tx, ty, 46, 42, 12, g);
+            op_text_c(l, tx + 23, ty + (42 - F_I->line_h) / 2, F_I, paper, hic);
+        } else if (ic) op_text_c(l, cx, 26, F_IM, g, ic);
         else if (lab[0] && s_mode != M_HOME) key_glyph(l, cx, 49, s_mode == M_VALUE ? 2 + i : i, g);
-        if (lab[0]) op_text_c(l, cx, 82, draw_font_w(lf, lab) <= 150 && 82 + lf->line_h <= 134 ? lf : sf, g, lab);   /* inside the key's frame, large text or not */
+        if (lab[0]) op_text_c(l, cx, 82, lfit, g, lab);
     }
 }
 

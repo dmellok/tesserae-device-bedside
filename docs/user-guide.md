@@ -121,6 +121,7 @@ Your Tesserae server draws the dashboard, and the panel fetches it. Nothing on t
 
 - Each grey key has a press action and a hold action: sleep sound, radio, lights, A/C, night mode, next or previous dashboard, skip the next alarm, open a menu page, and more.
 - **Knob hold** can be set as well.
+- **Hold hints** chooses how the top bar shows what holding a key does, next to what a press does: *Slash*, *Corner*, *Corner tab*, *Split key*, *Two rows*, or *Off*. A key with no hold action looks as it always has.
 - **Reverse knob** (under **Menus** on the panel) makes turning the knob go the other way, if it feels backwards to you.
 - **Key lights:** their brightness, their colour, and what they do at night are in the same place.
 
