@@ -81,6 +81,7 @@ static int            s_disc;              /* next discovery entity to publish; 
 static bool           s_room_known;        /* the lights and A/C as last sent on <base>/room/... */
 static uint32_t       s_room_sent[2], s_room_pend[2], s_room_at[2];   /* 0 lights, 1 A/C: sent, waiting, and since when */
 #define ROOM_SETTLE_MS 400
+#define HA_STATE_MAX   8192      /* <base>/state; lwipopts.h sizes the MQTT output ring from the same figure */
 static int            s_disc_total;
 static bool           s_subscribed;
 static volatile bool  s_rediscover;
@@ -497,10 +498,20 @@ void ha_poll(void)
     }
 
     if (t - s_state_at >= 250) {                /* state, when it changed */
-        static char st[2600];
+        /* The whole state is one message. It is ~3.6 KB on a fresh panel and up to
+         * ~6.5 KB with every radio preset, alarm and dashboard name at full length.
+         * It must also fit lwIP's MQTT output ring (MQTT_OUTPUT_RINGBUF_SIZE in
+         * lwipopts.h, sized from HA_STATE_MAX), or mqtt_publish refuses it. Cut
+         * short it is not JSON and Home Assistant reads no entity from it, so a
+         * state that does not fit is not sent. */
+        static char st[HA_STATE_MAX];
+        static bool s_too_big;
         size_t n = local_state_json(st, sizeof st);
         uint32_t h = fnv(st, n);
-        if (h != s_state_hash) {
+        bool too_big = n + 1 >= sizeof st;      /* local_state_json returns cap - 1 when it ran out of room */
+        if (too_big != s_too_big) { s_too_big = too_big; set_err(too_big ? "state too large to publish" : ""); }
+        if (too_big) s_state_at = t;
+        else if (h != s_state_hash) {
             char tp[64]; snprintf(tp, sizeof tp, "%s/state", C.base);
             if (pub(tp, st, n, true) == ERR_OK) { s_state_hash = h; s_state_at = t; }
         } else s_state_at = t;

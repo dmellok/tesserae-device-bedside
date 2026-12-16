@@ -7,7 +7,7 @@
 #define LWIP_NETCONN                0
 #define MEM_LIBC_MALLOC             0
 #define MEM_ALIGNMENT               4
-#define MEM_SIZE                    32000   /* room for the copied /audio stream */
+#define MEM_SIZE                    37120   /* room for the copied /audio stream, and the MQTT client with its output ring */
 #define MEMP_NUM_TCP_PCB            10
 #define MEMP_NUM_TCP_SEG            48
 #define MEMP_NUM_ARP_QUEUE          10
@@ -45,8 +45,12 @@
 #define LWIP_ALTCP_TLS_MBEDTLS      1
 #define ALTCP_MBEDTLS_AUTHMODE      MBEDTLS_SSL_VERIFY_REQUIRED   /* the certificate must check out */
 
-/* MQTT (Home Assistant, src/ha.c): discovery configs are up to ~1.2 KB each. */
-#define MQTT_OUTPUT_RINGBUF_SIZE    4096
+/* MQTT (Home Assistant, src/ha.c): discovery configs are up to ~1.2 KB each, and
+ * the state is one message of up to 8192 bytes (HA_STATE_MAX in ha.c). A message
+ * larger than the ring is refused by mqtt_publish every time, so the ring holds
+ * one full state and its header with room to spare. The ring is part of the
+ * client, which comes from MEM_SIZE above. */
+#define MQTT_OUTPUT_RINGBUF_SIZE    9216
 #define MQTT_VAR_HEADER_BUFFER_LEN  256
 #define MQTT_REQ_MAX_IN_FLIGHT      8
 #define MEMP_NUM_SYS_TIMEOUT        (LWIP_NUM_SYS_TIMEOUT_INTERNAL + 2)
