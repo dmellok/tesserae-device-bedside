@@ -85,7 +85,7 @@ static uint32_t       s_room_sent[2], s_room_pend[2], s_room_at[2];   /* 0 light
 static int            s_disc_total;
 static bool           s_subscribed;
 static volatile bool  s_rediscover;
-static uint32_t       s_state_hash, s_state_at, s_diag_at;
+static uint32_t       s_state_hash, s_meter_hash, s_state_sent, s_state_at, s_diag_at;   /* the state as last sent: its hash without and with the meters, and when */
 static bool           s_online_sent;
 static int            s_live_sub;          /* next live slot to subscribe */
 static uint32_t       s_live_gen;          /* live sources these subscriptions are for */
@@ -102,7 +102,36 @@ static size_t         s_in_len;
 
 /* ---- helpers ----------------------------------------------------------------- */
 static uint32_t now_ms(void) { return to_ms_since_boot(get_absolute_time()); }
-static uint32_t fnv(const char *s, size_t n) { uint32_t h = 2166136261u; while (n--) { h ^= (uint8_t)*s++; h *= 16777619u; } return h; }
+
+/* The state's hash, for "has it changed?". Without `meters` the values of the
+ * keys in STATE_METERS are skipped: numbers, or an array of numbers, that move
+ * all the time on the device (a text can't be taken for one of these keys: its
+ * quotes are escaped). */
+static const char *const STATE_METERS[] = { "\"sleep_left_s\":", "\"kbps\":", "\"buf_ms\":", "\"underruns\":", "\"preview_s\":",
+    "\"snooze_s\":", "\"tone_preview_s\":", "\"temp_sensed\":", "\"dropouts\":", "\"i2s_fills\":", "\"i2s_diag\":",
+    "\"bat_mv\":", "\"usb_mv\":", "\"adc_mv\":" };
+#define STATE_METER_MS 30000
+static uint32_t state_hash(const char *s, size_t n, bool meters)
+{
+    uint32_t h = 2166136261u;
+    for (size_t i = 0; i < n; ) {
+        if (!meters && s[i] == '"') {
+            size_t k = 0, kl = 0;
+            for (; k < sizeof STATE_METERS / sizeof STATE_METERS[0]; k++) {
+                kl = strlen(STATE_METERS[k]);
+                if (n - i >= kl && !memcmp(s + i, STATE_METERS[k], kl)) break;
+            }
+            if (k < sizeof STATE_METERS / sizeof STATE_METERS[0]) {
+                i += kl;
+                if (i < n && s[i] == '[') { while (i < n && s[i] != ']') i++; }
+                else while (i < n && s[i] != ',' && s[i] != '}') i++;
+                continue;
+            }
+        }
+        h ^= (uint8_t)s[i++]; h *= 16777619u;
+    }
+    return h;
+}
 
 static void set_err(const char *e) { snprintf(s_err, sizeof s_err, "%s", e); if (e[0]) printf("ha: %s\n", e); }
 
@@ -507,13 +536,21 @@ void ha_poll(void)
         static char st[HA_STATE_MAX];
         static bool s_too_big;
         size_t n = local_state_json(st, sizeof st);
-        uint32_t h = fnv(st, n);
         bool too_big = n + 1 >= sizeof st;      /* local_state_json returns cap - 1 when it ran out of room */
         if (too_big != s_too_big) { s_too_big = too_big; set_err(too_big ? "state too large to publish" : ""); }
+        /* A change is sent at once. The readings that never stand still (the ADC
+         * pins, the audio counters, seconds left: STATE_METERS) are left out of
+         * that comparison, or the state would go out four times a second; when
+         * only they have moved the state is sent every STATE_METER_MS. */
+        uint32_t h = too_big ? 0 : state_hash(st, n, false);
         if (too_big) s_state_at = t;
-        else if (h != s_state_hash) {
-            char tp[64]; snprintf(tp, sizeof tp, "%s/state", C.base);
-            if (pub(tp, st, n, true) == ERR_OK) { s_state_hash = h; s_state_at = t; }
+        else if (h != s_state_hash || t - s_state_sent >= STATE_METER_MS) {
+            uint32_t hm = state_hash(st, n, true);
+            if (h == s_state_hash && hm == s_meter_hash) { s_state_at = s_state_sent = t; }
+            else {
+                char tp[64]; snprintf(tp, sizeof tp, "%s/state", C.base);
+                if (pub(tp, st, n, true) == ERR_OK) { s_state_hash = h; s_meter_hash = hm; s_state_at = s_state_sent = t; }
+            }
         } else s_state_at = t;
     }
     {   /* The lights and the A/C, each on its own topic and only when it changes, so

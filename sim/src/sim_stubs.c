@@ -15,9 +15,12 @@ bool  power_detect(void) { return false; }
 bool  power_on_battery(void) { return false; }
 bool  power_low(void) { return false; }
 int   power_percent(void) { return 100; }
-float power_battery_v(void) { return 4.15f; }
-float power_usb_v(void) { return 5.05f; }
-int   power_adc_pin_mv(int ch) { (void)ch; return 0; }
+/* The readings wander as the device's do: nothing may take a new reading for a change of state
+ * (0.15.1 sent the whole state to the MQTT broker four times a second because of them). */
+static int jitter(void) { static uint32_t x = 2463534242u; x ^= x << 13; x ^= x >> 17; x ^= x << 5; return (int)(x % 7u) - 3; }
+float power_battery_v(void) { return 4.15f + (float)jitter() * 0.001f; }
+float power_usb_v(void) { return 5.05f + (float)jitter() * 0.001f; }
+int   power_adc_pin_mv(int ch) { return 1200 + 100 * ch + jitter(); }
 
 /* ---- the watchdog (crash.c): nothing here hangs ---- */
 void wd_start(void) {}
